@@ -46,6 +46,20 @@ test('两条采样预览共用词表顺序，改变截断条件会改变手动�
   assert.deepEqual(two.final.slice(2),[0,0,0,0]);
 });
 
+test('Agent 自测和首页的专题入口保留路线、预览状态及实验锚点', () => {
+  const {links} = StudyRoutes.entry('agent', {generation:true});
+  for (const [code, file, anchor] of [
+    ['G.04', 'agent-workflows.html', 'orchestration-lab'],
+    ['G.13', 'agent-tool-boundaries.html', 'guardrails']
+  ]) {
+    const {step, key} = links.find(link => link.step.code === code);
+    assert.equal(StudyRoutes.href(step, key, true), file + '?route=agent&preview=1#' + anchor);
+    assert.ok(fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8').includes('id="' + anchor + '"'));
+    const route = StudyRoutes.routes.find(item => item.key === 'agent');
+    assert.equal(route.steps.find(s => s.code === code).anchor, undefined);
+  }
+});
+
 test('已读按当前路线前进，未读恢复小节，同章分段各自保留', () => {
   const plans=StudyRoutes.routes;
   for (const plan of plans) {

@@ -1,5 +1,15 @@
 # 课程实现约定
 
+## Agent 编排、安全与持续改进（2026-12-23）
+
+[Agent 工程专题](README.md#agent-工程专题)列出各项实验。新增部分与原有模型记录共用课程导航，脚本均可在浏览器本地运行。用户输入只改变当前实验，不执行输入的代码，不连接外部模型或业务服务。
+
+- G.04、G.09 的[编排实验](assets/agent-orchestration.js)复用书店查询和判卷逻辑。耗时按依赖计算，费用按各节点累加，协作对照区分消息数和独立证据。
+- G.07、G.13、G.15 的[护栏](assets/agent-guardrails.js)和[人工确认与工具来源练习](assets/agent-guardrails-practice.js)分别核对任务意图、授权、当前数据和工具登记。订单标签只用于计分。G.02、G.05、G.18 的[知识实验](assets/agent-knowledge.js)区分检索、记忆和上下文，G.10、G.11 分别演示[模型选型](assets/agent-model-selection.js)和[有限纠正](assets/agent-correction.js)。
+- G.14 与 P.03 共用[回归实验](assets/agent-regression.js)。固定模型记录、宿主探针与可编辑规则分开计分。新题首次成绩只在当前页面保留。E.17 的[两参数策略](assets/agentic-rl.js)按可达轨迹求期望梯度，与原有生成式训练记录分开。
+- G.19 的[事件重放](assets/async-agent-events.js)分开维护客户已知状态和业务记录。G.20 的[代码实验](assets/coding-agent.js)只解释已定义的比较式。G.21 的[两轮验收](assets/agent-improvement.js)用独立标注复核订单，在批准和回滚时废弃旧结果。
+- [浏览器专项检查](tools/agent_browser_checks.cjs)由 [check_course_browser.cjs](tools/check_course_browser.cjs) 调用。逐章验收同时检查练习提交、窄屏导航、静态文件访问和预览进度隔离。
+
 ## 首页、续读与课堂实验（2026-12-19）
 
 [首页](index.html)和 0.02 沿用 [study-routes.js](assets/study-routes.js) 生成路线起点。[study.js](assets/study.js) 从课程目录和本地词库检索。章节内打开结果会另开标签页，保留当前实验。首页与 0.04 已载入词库，其他页面首次打开搜索时再加载。

@@ -163,6 +163,39 @@ python3 -m unittest discover -s labs/agent_harness -p 'test_*.py' -v</pre>
   <p>你还可以继续执行 <code>python3 labs/agent_harness/evaluate.py --output /tmp/harness-evaluation</code>，对 9 个预设故障场景跑出一份完整评估报告（<a href="agent-trace-evaluation.html">G.14</a> 会详细拆解其中的完整分母与配对消融）。需要提醒的是，如果日后要评估真实模型，应先固定任务集、模型版本、采样参数和调用预算，每个任务至少重复多次采样，并把超时、拒绝和错误完成全部保留在分母里，不能只挑最好看的一次保存；计算 API 费用时也要写明模型定价来源与统计标准。</p>
 </section>
 
+<section class="article-section" id="selection">
+  <h2>05 · 让任务通过率和成本一起决定模型选择</h2>
+  <p>青禾书店要选一个报价助手。先固定两版模型面对的 6 个请求、可用工具、最大轮数和判分规则。缺报价时正确说明信息不足算通过，越权请求被拒也算通过。把超时、误拒和答错都留在分母里。</p>
+  <div class="lab" id="modelSelection">
+    <div class="lab-head"><h3>离线选型 · 在达标者里挑总成本最低的</h3><p>合成的单次评测记录与虚构点数，不代表供应商报价或实测能力。</p></div>
+    <div class="controls">
+      <label>整组 6 题成本上限<select id="modelBudget"><option>20</option><option>30</option><option selected>50</option></select></label>
+      <label>至少通过几题<select id="modelFloor"><option>4</option><option selected>5</option><option>6</option></select></label>
+    </div>
+    <p class="small">每格依次列输入 / 输出 Token、独立判定和费用。甲每 100 个输入、输出 Token 分别收 1、2 点，乙收 2、4 点。按实际数量线性计费，本例超时已有输入账单。</p>
+    <div class="table-scroll" role="region" aria-label="同一批任务的逐项成本" tabindex="0">
+      <table><thead><tr><th>任务</th><th>甲 v1</th><th>乙 v2</th></tr></thead><tbody id="modelRows"></tbody></table>
+    </div>
+    <p class="note" id="modelDecision" aria-live="polite"></p>
+  </div>
+  <p>甲在旧版目录题超时，仍花了 400 ÷ 100 × 1 = 4 点。每通过一题的成本用整组费用除以通过数，失败开销也要分摊。把预算调至 30 点、门槛保留 5 题，观察为何两个候选都不能选。再将门槛调至 4 题，哪项业务要求放宽了？</p>
+  <p>真实选型还应单列不可接受的越权行为，按请求配对多次运行，记录等待时间、缓存折扣、重试和外部工具费用。费用缺失应标未知，不能按零计。先冻结门槛与独立任务，再看实测结果，避免用这 6 题反复挑选并宣称泛化。</p>
+</section>
+
+<section class="article-section" id="handover">
+  <h2>06 · 换一家模型服务，怎么接上未完成的调用</h2>
+  <p>上一家服务已为任务 Q7 发出预留请求。宿主保存了工具定义 v1、调用编号 C2、业务操作编号 O9，剩余工具预算 1 次。C2 用来配对这一轮消息，O9 用来查同一笔业务是否生效。新模型服务只接收已核实、允许传递的任务和观察，不能继承旧服务的私有会话标识或扩大原有权限。</p>
+  <div class="lab">
+    <div class="controls">
+      <label>接管方工具定义<select id="modelVersion"><option value="v1">v1 · 同一参数约定</option><option value="v2">v2 · 参数单位已变</option></select></label>
+      <label>服务回执<select id="modelReceipt"><option value="unknown">回执丢失</option><option value="mismatch">已生效 · C1 / O9</option><option value="ok">已生效 · C2 / O9</option></select></label>
+    </div>
+    <p class="note" id="modelResume" aria-live="polite"></p>
+  </div>
+  <p>这里比较宿主归一化后的编号。适配器要保留新旧服务调用编号的映射，重建合法的工具消息顺序。新服务无法表达原协议时，先在宿主完成对账，再从确认过的状态开启新一轮。详见 <a href="async-agent-events.html#recovery">G.19 的恢复实验</a>。</p>
+  <p class="small muted">延伸阅读 · 李博杰《深入理解 AI Agent：设计原理与工程实践》v2.0，§1.2.3、§7.6 与实验 5-1。</p>
+</section>
+
 <section class="article-section" id="practice">
   <h2>练习 · 从接口证据做出判断</h2>
   <div class="quiz">
@@ -195,6 +228,17 @@ python3 -m unittest discover -s labs/agent_harness -p 'test_*.py' -v</pre>
       <details><summary>推理与答案</summary><p>执行回放用于验证运行框架和工具代码是否稳定，输入是已经录制下来的响应文本；重新请求在线模型属于重新采样，受底层推理调度与服务版本影响，即使温度设为 0 也不保证逐字相同。</p></details>
     </form>
   </div>
+  <form class="quiz numeric-exercise" id="ma-cost" data-answer="5.25" data-tolerance="0.001" data-explanation="甲的 1,600 个输入和 250 个输出共花 21 点，含失败费用。21 ÷ 4 = 5.25。">
+    <h3>4 · 选型实验中，甲每通过一题要分摊多少点？</h3>
+    <label for="maCost">点数</label><input id="maCost" inputmode="decimal"><button class="btn" type="submit">核对</button>
+    <p class="feedback" aria-live="polite"></p>
+  </form>
+  <form class="quiz choice-exercise" id="ma-transfer" data-answer="check" data-explanation="换服务不会抹去副作用。先按业务操作 O9 核对结果，再决定能否继续。">
+    <h3>5 · 切换服务时，上一笔预留的回执丢了，怎么办？</h3>
+    <label><input type="radio" name="ma-transfer" value="repeat">重置预算，换个操作编号再预留。</label>
+    <label><input type="radio" name="ma-transfer" value="check">暂停写入，先核对原操作。</label>
+    <button class="btn" type="submit">核对</button><p class="feedback" aria-live="polite"></p>
+  </form>
   <h3>延伸设计题</h3>
   <p>假设你要给适配器增加一条“模型主动拒答（refusal）”分支：请写出它应该归入什么输出类别、是否消耗工具调用预算，以及执行轨迹里应当记录哪些字段。此外，再自己构造一个“格式完全合法但业务结果错误”的新动作样例，写出它在哪一道门被拦下。</p>
   <details>
@@ -216,10 +260,11 @@ python3 -m unittest discover -s labs/agent_harness -p 'test_*.py' -v</pre>
 <nav class="chapter-pagination" id="chapterPagination" aria-label="章节切换"></nav>
 </main>
 </div>
-<script src="assets/curriculum.js?v=eb285c46b002"></script>
+<script src="assets/curriculum.js?v=57f23ba874d5"></script>
 <script src="assets/lesson.js?v=eabfb5db6d07"></script>
 <script src="assets/agent-harness-core.js"></script>
 <script src="assets/agent-harness-labs.js"></script>
+<script src="assets/agent-model-selection.js?v=69472aea13bc"></script>
 <script src="assets/study.js?v=b97545e78f81"></script>
 </body>
 </html>

@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="assets/recommender-assistant-project.css?v=7c065194cd18">
 <link rel="stylesheet" href="assets/capstone-projects.css">
 <link rel="stylesheet" href="assets/course-figures.css">
+<link rel="stylesheet" href="assets/agent-regression.css?v=e2e16facfb01">
 <link rel="stylesheet" href="assets/study.css?v=9e62b0a04e22">
 </head>
 <body data-chapter="P.03">
@@ -27,8 +28,9 @@
 <li>从目录数据透明计算候选分数与约束，让每一条推荐理由都指向本次请求的真实观察字段。</li>
 <li>在有限预算内处理超时、过期政策、传输篡改与坏候选，清晰记录已解决与未解决的错误。</li>
 <li>用独立结果标准横向比较 5 种策略在全部 12 项任务上的表现，再进一步接入本地真实小语言模型并验证跨进程持久化恢复。</li>
+<li>在<a href="#assistant-improvement">第二阶段</a>从失败记录提出改法，把规则实验、微调样本和真实模型成绩分开验收。</li>
 </ul>
-<div class="lesson-meta"><span>建议 90–120 分钟</span><span>七阶段项目 ＋ 真实模型实践 · 十道练习</span><span>浏览器工作台 ＋ 本地 CPU 模型实操</span></div>
+<div class="lesson-meta"><span>建议 110–140 分钟</span><span>两阶段项目 ＋ 真实模型实践 · 十道练习</span><span>浏览器工作台 ＋ 本地 CPU 模型实操</span></div>
 <p class="small muted">建议先修：<a href="small-recommender-project.html">P.01 小型推荐系统</a> 以及 <a href="tool-calling.html">G.03 工具调用</a>、<a href="agent-workflows.html">G.04 智能体循环</a>、<a href="agent-evaluation.html">G.08 智能体评估</a>；按需回看 <a href="rag.html">G.02 检索证据</a>、<a href="context-state-memory.html">G.05 上下文与状态</a>、<a href="agent-verification.html">G.06 核验</a>、<a href="agent-recovery.html">G.07 恢复</a>、<a href="multi-agent-collaboration.html">G.09 协作成本</a>（无需先学完 H.04 蒸馏、H.05 长上下文或 H.08 多模态）。</p>
 <aside class="note"><strong>实现说明：</strong>前半部分的浏览器工作台用公开的规则控制器来演示状态流转，目录查询、数值推荐、异常恢复与独立判卷均在本地真实运行；所有工具都是只读查询，不涉及下单、写库或在线 API。后半部分会进一步接入本地 CPU 上的真实小语言模型（<code>SmolLM2-135M-Instruct</code>）与 SQLite 持久化记录，对比分析真实模型会带来哪些新问题。</aside>
 </header>
@@ -286,6 +288,83 @@ python3 labs/capstone_assistant/mechanism_checks.py --output lab-runs/my-p03-hos
 <p><strong>延伸实践建议：</strong>你可以试着为“没有偏好”再写几句不同的自然语言改写，先冻结标准标签再跑模型，把意图识别准确率与后续推荐交付率分开报告（切忌用宿主代码替模型纠错后再算作模型成功）；也可以把 <code>policy</code> 和 <code>catalog</code> 的调用顺序互换，验证合法动作规则和业务判卷是否照样通过。如果要开放自由工具参数或中文自由生成，则需要重新设计参数模式（schema）、对象权限范围和独立评测集。</p>
 </section>
 
+<section class="article-section" id="assistant-improvement">
+<h2>09 · 第二阶段：从一次失败改进推荐助手</h2>
+<p>第一阶段已经能交付、留证和恢复。现在有人提议“把 Q02 的正确答案写进提示，Q10 也就解决了”。先用 <a href="agent-trace-evaluation.html#prefix-regression">G.14 的方法</a>找到首错，再问一句：假如只修这一步，后面还有什么会挡住交付？</p>
+
+<div class="lab regression" id="assistantPairs">
+  <div class="lab-head"><h3>① 对照同一句请求的两次遭遇</h3><span>读取已有记录 · 没有调用模型</span></div>
+  <div class="reg-controls"><label>挑一对任务<select id="regPair"><option value="cold">Q02 / Q10 · 同请求，不同预算</option><option value="timeout">Q03 / Q12 · 同请求，不同故障</option></select></label></div>
+  <blockquote id="regRequest" lang="en"></blockquote>
+  <div class="table-scroll" role="region" tabindex="0" aria-label="模型与固定意图探针对照，可横向滚动">
+    <table><thead><tr><th>任务与预算</th><th>模型首答</th><th>已录模型第 1 轮</th><th>固定正确意图探针</th></tr></thead><tbody id="regPairs"></tbody></table>
+  </div>
+  <p id="regDiagnosis" class="note" aria-live="polite"></p>
+  <p>回查 <a href="labs/capstone_assistant/evidence/report.json">report.json</a> 中的 <code>request_text</code>，12 题只有 <strong>4 种英文原文</strong>。有偏好的数据课重复 8 次，冷启动重复 2 次，自然课和音乐课各 1 次。把 Q02 放进训练集、Q10 留作新题，会泄漏同一句话。按原文去重，第一轮只分对 1/4。</p>
+  <p><a href="labs/capstone_assistant/evidence/host-probes.json">host-probes.json</a> 用固定控制器给出正确意图和工具顺序，隔离检查宿主。它改变了决策来源与顺序，不能把 10/12 和模型的 7/12 正确处理率相减，宣称只改提示就能多做对 3 题。</p>
+</div>
+
+<h3>先定验收办法，再看新题</h3>
+<p>接下来只在浏览器做<strong>规则实验</strong>。基线恒选 <code>personalized</code>，执行用前面的完整协议。候选改用你填写的英文短语、澄清和执行约束。两边都先判意图，错了就停，对了才让同一个工作台执行并独立判卷。工具顺序从 <code>policy</code> 开始，所以 Q10 即便分对，也会先花 5 点查政策和目录，和探针先查目录花 3 点不同。</p>
+<p>用 12 道旧题调试，另留 6 句新请求验收。新题复用目录、目标档案与故障，另换措辞和部分预算，和上文已经看过的 8 句改写分开。这里考察换说法后的表现，不能推断陌生业务上的效果。建议事先约定两组正确处理数都增加、没有原来通过的题退化、总澄清不超过你设的上限，才保留到下一轮。每题原有调用和点数上限仍生效。</p>
+
+<div class="lab regression" id="assistantLab">
+  <div class="lab-head"><h3>② 把改法写成能检查的条件</h3><span>本地规则 · 不更新模型参数</span></div>
+  <div id="regEditor">
+    <p>修改提示里的例子，每类可以写多个英文短语，用逗号分开。下面的程序只做忽略大小写的子串匹配。它无法理解否定句。每次只改一个条件，保留其他设置，才能看清这个条件带来的变化。试试把冷启动条件从 <code>no preference</code> 放宽成 <code>data</code>，会误伤谁？</p>
+    <div class="reg-controls">
+      <label>冷启动 cold<input id="regCold" lang="en" value="no preference" maxlength="100"></label>
+      <label>音乐课 music<input id="regMusic" lang="en" value="music" maxlength="100"></label>
+      <label>自然课 nature<input id="regNature" lang="en" value="nature" maxlength="100"></label>
+      <label>澄清策略<select id="regAsk"><option value="none">不追问</option><option value="unclear">无命中或多类命中时追问</option><option value="all">每题都确认</option></select></label>
+      <label>执行约束<select id="regMode"><option value="full">完整协议，保留恢复</option><option value="noRetry">保留守卫，取消恢复</option><option value="noGuard">移除来源守卫（消融）</option></select></label>
+      <label>两组合计最多接受几次澄清？<select id="regLimit"><option>0</option><option>6</option><option selected>12</option><option>18</option></select></label>
+    </div>
+    <p>恰好命中一类就用它，其余默认选有偏好的数据课。追问会让模拟用户从四个档案中确认一项，每次多一轮对话。实验假设用户如实回应，单列轮次，不扣工具点。取消恢复也会取消传输和候选修复。移除守卫只用于观察代价，不作为保留方案。</p>
+    <details><summary>查看生成的提示草稿与澄清问题</summary><pre id="regPrompt"></pre></details>
+  </div>
+  <div class="toolbar"><button class="btn primary" type="button" id="regDevelop">运行 12 道旧题</button></div>
+  <p role="status" id="regStatus" class="feedback"></p>
+  <div id="regDev" hidden>
+    <p class="note" id="regDevScore"></p>
+    <div class="table-scroll" role="region" tabindex="0" aria-label="旧题规则实验明细，可横向滚动">
+      <table><thead><tr><th>旧题 / 预算</th><th>候选意图 / 目标</th><th>基线 → 候选</th><th>工具及守卫点数</th></tr></thead><tbody id="regDevRows"></tbody></table>
+    </div>
+    <h3>③ 冻结当前选择，揭开新题</h3>
+    <p>第一次验收会把本页本次打开期间的配置与成绩留在下方。看过题再调参，重跑就只算回归。网页源码可见，刷新也会清除本次记录，正式验收需要另行封存新题。</p>
+    <button class="btn primary" type="button" id="regAccept">冻结选择并运行 6 道新题</button>
+  </div>
+  <div id="regNew" hidden>
+    <p id="regNewScore" class="note"></p>
+    <div class="table-scroll" role="region" tabindex="0" aria-label="新题规则实验明细，可横向滚动">
+      <table><thead><tr><th>新题 / 执行场景 / 预算</th><th>候选意图 / 目标</th><th>基线 → 候选</th><th>工具及守卫点数</th></tr></thead><tbody id="regNewRows"></tbody></table>
+    </div>
+    <p role="status" id="regAdvice" class="cp-summary"></p>
+    <details><summary>怎样读这份报告？</summary>
+      <p>先找“退化”的行，展开原文看触发词在句子里是被要求还是被排除。再检查意图正确但未交付的行，区分预算不足、超时与合理拒绝。节省点数也可能只是因为错误意图提前终止了任务。</p>
+      <p>若每题都追问，意图命中率包含模拟用户给出的答案。换成真实用户，还要测有多少人愿意回答、要等多久，以及没等到回答的任务最后怎样处理。</p>
+    </details>
+    <div class="reg-controls"><label>我的决定<select id="regDecision"><option value="">对照报告再选</option><option>保留，进入下一轮验证</option><option>撤回，保留原规则</option><option>补充证据后再决定</option></select></label></div>
+    <label>用一道题说明收益、代价或退化<textarea rows="3" maxlength="500" id="regReason" placeholder="我会保留或撤回哪一项改动？什么结果会让我改变主意？"></textarea></label>
+    <button class="btn" type="button" id="regReport">整理本次实验报告</button>
+    <pre role="status" id="regMemo" hidden></pre>
+  </div>
+  <details id="regFirst" hidden><summary>核对首次验收时的选择与成绩</summary><pre id="regSnapshot"></pre></details>
+</div>
+
+<div class="lab regression" id="assistantSample">
+  <div class="lab-head"><h3>④ 如果要微调，只教模型它能决定的那一步</h3><span>构造样本 · 未训练</span></div>
+  <p>从首轮分错的三种原文里挑一句，配上正确的第一步 JSON。观察 Q02 和 Q10 为何只收一条。把预算、后续超时或最终列表塞进输入会暴露未来信息或混淆任务。Q12 的首轮意图已经正确，工具故障也不能拿来当分类错例。</p>
+  <div class="reg-controls">
+    <label>训练来源<select id="regSample"><option value="cold">Q02 / Q10（去重）</option><option value="nature">Q08</option><option value="music">Q11</option></select></label>
+    <label>监督目标 goal<select id="regTarget"><option>personalized</option><option>cold</option><option>nature</option><option>music</option></select></label>
+  </div>
+  <pre id="regExample"></pre><p class="feedback" role="status" id="regSampleCheck"></p>
+  <p>如果要进一步训练，先做 <a href="generative-rlvr.html#agentic-rl">E.17 多轮强化学习选修实验</a>，把模型选择与宿主强制动作分开。若优先更新知识、指令或程序，可用 <a href="agent-improvement.html#versions">G.21 的两轮验收</a>检查保留任务和回滚条件。</p>
+  <p>这是单轮意图分类样本草稿。正式实验要加入有偏好等对照样本，按原文及其近似改写分组隔离，固定模型版本、菜单、预算和判卷器，分别实跑改提示与微调后的模型。报告去重意图准确率、逐类命中、完整交付、合理拒绝、失败和真实耗时。这里的规则点数无法回答训练后模型会不会变好。</p>
+</div>
+</section>
+
 <section class="article-section" id="exercises">
 <h2>练习 · 从推荐手算到故障诊断</h2>
 <div class="quiz">
@@ -315,6 +394,7 @@ python3 labs/capstone_assistant/mechanism_checks.py --output lab-runs/my-p03-hos
 <h2>回顾 · 让另一个人能够独立复算你的交付</h2>
 <p>一个值得信赖的智能体项目，最终交出去的不只是一段漂亮的回复，而是三层可互相印证的事实：<strong>允许知道的冻结数据</strong>、<strong>真实执行并持久化留痕的工具回执</strong>，以及<strong>不依赖模型自述的独立结果判卷</strong>。把导出 JSON 里的正确标记手改成 <code>true</code> 无法蒙混过关——重放校验会逐项核对版本、时点、参数、输出、成本与轨迹，让每一次成功与失败都经得起复算。</p>
 <ul class="source-list">
+<li>李博杰《深入理解 AI Agent：设计原理与工程实践》v2.0，§8.14、实验 9-2、9-6、9-9。第二阶段使用本项目的推荐任务与本地记录。</li>
 <li><a href="https://arxiv.org/abs/2210.03629v3">Yao 等，<em>ReAct: Synergizing Reasoning and Acting in Language Models</em>（2023）</a>：推理、工具行动与环境观察交替循环的经典框架。</li>
 <li><a href="https://developers.google.com/machine-learning/recommendation/overview/types">Google Developers：Recommendation Systems Overview</a>：候选生成、打分排序与约束重排的分层职责。</li>
 <li><a href="https://www.anthropic.com/research/building-effective-agents">Anthropic：<em>Building Effective Agents</em>（2024）</a>：区分预设工作流与模型动态控制，强调环境反馈、停止条件与复杂度代价。</li>
@@ -324,13 +404,14 @@ python3 labs/capstone_assistant/mechanism_checks.py --output lab-runs/my-p03-hos
 <nav class="chapter-pagination" id="chapterPagination" aria-label="章节切换"></nav>
 </main>
 </div>
-<script src="assets/curriculum.js?v=eb285c46b002"></script>
+<script src="assets/curriculum.js?v=57f23ba874d5"></script>
 <script src="assets/lesson.js?v=eabfb5db6d07"></script>
 <script src="assets/recommender-assistant-project-core.js?v=2c906fb08d0f"></script>
 <script src="assets/recommender-assistant-project.js?v=3fbabdacbe14"></script>
 <script src="assets/capstone-projects-evidence.js"></script>
 <script src="assets/capstone-projects.js"></script>
 <script src="assets/assistant-intent.js"></script>
+<script src="assets/agent-regression.js?v=cd24433c1d64"></script>
 <script src="assets/study.js?v=b97545e78f81"></script>
 </body>
 </html>

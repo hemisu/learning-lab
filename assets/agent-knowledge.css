@@ -1,0 +1,26 @@
+.ak-lab .controls {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+}
+.ak-lab .controls label {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ak-lab .controls select { width: 100%; }
+.ak-lab .step-list, .ak-lab .readout { overflow-wrap: anywhere; }
+.ak-lab .step-list strong { display: block; color: #264b95; }
+.ak-lab .readout { font-family: var(--body); }
+.ak-lab .ak-costs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  padding: 0;
+  gap: 10px;
+  list-style: none;
+}
+.ak-lab .ak-costs li {
+  margin: 0;
+  padding: 12px 14px;
+  background: var(--teal-soft);
+  border-radius: 8px;
+  font-size: 14px;
+}
+.ak-lab .ak-costs strong { display: block; color: #176f60; }

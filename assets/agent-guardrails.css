@@ -1,0 +1,24 @@
+.guard-fields, .guard-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 12px;
+}
+.guard-fields label { min-width: 0; align-content: start; }
+.guard-fields select { min-height: 42px; max-width: 100%; padding: 6px; background: white; border: 1px solid #b8c9dc; border-radius: 6px; }
+.guard-fields input[type=checkbox] { width: 18px; height: 18px; flex-shrink: 0; }
+.guard-fields .inline { min-height: 42px; }
+.guard-fields .btn { align-self: end; }
+.guard-result, .guard-metrics div { padding: 12px 16px; border-radius: 8px; background: var(--blue-soft); color: #284c86; }
+.guard-result { overflow-wrap: anywhere; font-weight: 600; }
+.guard-result[data-state=ok] { background: var(--teal-soft); color: #115d52; }
+.guard-result[data-state=error] { background: #ffefec; color: #952f1b; }
+.guard-result[data-state=review] { background: #fff4e6; color: #824314; }
+.guard-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.guard-metrics dt { font-size: 13px; }
+.guard-metrics dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+#guardTrace { padding-left: 1.5rem; }
+#guardTrace li { padding: 6px 4px; border-bottom: 1px solid var(--line); font-size: 14px; }
+@media(max-width: 920px) {
+  .guard-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .guard-metrics div { padding: 10px; }
+}

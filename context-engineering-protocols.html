@@ -22,6 +22,7 @@
     #cepLog{white-space:pre-wrap;overflow-wrap:anywhere}
     .cep-active-row td{background:#f2f6ff}
   </style>
+  <link rel="stylesheet" href="assets/agent-knowledge.css?v=efca5ebf7ec5">
 <link rel="stylesheet" href="assets/study.css?v=9e62b0a04e22">
 </head>
 <body data-chapter="G.18">
@@ -43,10 +44,11 @@
         <li>掌握上下文工程四大原语：<strong>外部化写入（Write）</strong>、<strong>按需加载（Select）</strong>、<strong>保真压缩（Compact）</strong>与<strong>隔离分治（Isolate）</strong>。</li>
         <li>承接 G.15 的 MCP 协议基础，理清 <strong>MCP 工具预算</strong>、<strong>Skill 渐进披露</strong>与 <strong>Append-only KV 前缀缓存</strong>三者之间的协同与代价。</li>
         <li>在 16 轮 / 12K Token 预算的模拟轨迹中，定量对比全量硬塞、朴素摘要与上下文工程在缓存复用、约束留存和独立验收上的差异。</li>
+        <li>逐轮核对替换和追加状态栏各自的代价，检查按需发现工具时漏了什么、哪些调用仍须拒绝。</li>
       </ul>
       <div class="lesson-meta">
         <span>建议 60–80 分钟</span>
-        <span>5 题预算与机制检验</span>
+        <span>6 题预算与机制检验</span>
         <span>16 轮确定性离线模拟</span>
       </div>
       <p class="small muted">先修建议：<a href="context-state-memory.html">G.05 上下文、状态与记忆</a>、<a href="mcp-agent-protocols.html">G.15 MCP 与 A2A 协议</a>、<a href="long-running-agents.html">G.16 长期 Agent 任务交接</a>、<a href="typed-agent-decisions.html">G.17 有类型受控决策</a>。</p>
@@ -176,7 +178,7 @@
       <h2>03 · 协议、技能与推理的协同：MCP 预算、Skill 与 KV 前缀缓存</h2>
       <p>在 <a href="mcp-agent-protocols.html">G.15</a> 中，我们从协议生命周期、错误分层与宿主授权的角度拆解了 <strong>MCP（Model Context Protocol，固定规范 <a href="https://modelcontextprotocol.io/specification/2025-11-25" target="_blank" rel="noopener">2025-11-25</a>）</strong>。现在换到<strong>上下文预算与推理效率</strong>的视角，你会发现 MCP、技能包（Skills）和推理引擎的 KV 缓存其实是同一套栈里的三层拼图：</p>
       <ul>
-        <li><strong>连接与预算层（MCP 三类原语的窗口代价）</strong>：每个 <code>Tools</code>（可执行工具）的参数结构定义（Schema）都会静态占住一部分输入 Token——工具挂得越多，留给实际任务的工作内存就越小；<code>Resources</code>（按 URI 读取的只读资料）天然契合 <em>Select 按需加载</em>；<code>Prompts</code>（模板）用于规范高频任务入口。换言之，G.15 管“消息如何安全往返”，本章管“哪些能力该常驻窗口、哪些该延迟加载”。</li>
+        <li><strong>连接与预算层（MCP 三类原语的窗口代价）</strong>：每个实际送入模型的 <code>Tools</code>（可执行工具）参数结构定义（Schema）都会占住一部分输入 Token，加载越多，留给实际任务的工作内存就越小；<code>Resources</code>（按 URI 读取的只读资料）天然契合 <em>Select 按需加载</em>；<code>Prompts</code>（模板）用于规范高频任务入口。换言之，G.15 管“消息如何安全往返”，本章管“哪些能力该常驻窗口、哪些该延迟加载”。</li>
         <li><strong>作业规范层（Skill 与三层渐进披露）</strong>：既然已经通过 MCP 接上了工具，为什么还需要 <strong>Skill（技能包）</strong>？因为工具 Schema 只说明“按钮叫什么、参数什么类型”，而 Skill 沉淀的是团队的作业规范——“什么场景该触发、先查哪步、遇到报错如何回退与排查、交付前核对哪几条”。为了不撑爆窗口，现代 Skill 体系普遍采用<strong>三层渐进披露</strong>：① 常驻目录只放技能名与简短触发说明（每项约 40–60 Token）；② 确认命中场景后，再按需读入完整 <code>SKILL.md</code> 正文；③ 只有真正用到脚本或模板时，才打开随附参考文件。</li>
         <li><strong>推理加速层（KV 前缀缓存与 Append-only 纪律）</strong>：现代推理服务（底层原理见 <a href="modern-serving-systems.html">I.13</a>）会缓存前缀完全相同的 Token 的注意力 Key / Value 键值状态（KV Cache）。只要第 <code>k</code> 轮请求开头有 <code>L<sub>matched</sub></code> 个 Token 与上一轮一字不差，这部分就可以跳过重复的预填充（Prefill）计算。当然，线上真实命中率还受缓存是否仍在驻留期、缓存块切分粒度与服务端调度策略影响，费用折扣也取决于具体计费规则。</li>
       </ul>
@@ -205,7 +207,7 @@
           <text x="359" y="94" text-anchor="middle" font-size="11" font-weight="600" fill="#176f60">命中缓存 ✓</text>
           <rect x="468" y="76" width="110" height="28" rx="5" fill="#edf2ff" stroke="#3866d9"/>
           <text x="523" y="94" text-anchor="middle" font-size="11" fill="#264b95">仅算新增尾部</text>
-          <text x="594" y="94" font-size="11.5" font-weight="600" fill="#176f60">命中率约 85–94%</text>
+          <text x="594" y="94" font-size="11.5" font-weight="600" fill="#176f60">示意：只算新尾部</text>
 
           <line x1="20" y1="122" x2="760" y2="122" stroke="#dae3ed" stroke-dasharray="4 4"/>
 
@@ -225,6 +227,107 @@
         </svg>
         <figcaption><strong>图 2：KV 前缀缓存只认“从头开始一字不差”的最长公共前缀。</strong>一旦滑窗删掉早期轮次或用新摘要替换旧历史，后续所有 Token 都必须重新执行预填充（Prefill）。</figcaption>
       </figure>
+    </section>
+
+    <section class="article-section" id="status-bar">
+      <h2>状态栏每轮都变，放在哪儿重算最少？</h2>
+      <p>先从后面的影子表迁移任务挑三个时刻。费用算完，等回归测试。测试失败，等修复。重跑通过，等补回滚清单。宿主可以在每次调用前，从可信的任务记录里重建一小段<strong>状态栏</strong>，告诉模型现在做到哪儿、下一步还缺什么。这里说的是送入模型的文字，界面上画一行进度并不会让模型读到它。</p>
+      <p>如果每轮都在固定指令后面替换状态栏，后面的历史即使一个字没改，也跟在不同的前文后面，缓存从这里断开。把状态栏移到尾部再替换，可以保住旧历史的公共前缀。只在末尾追加新版本则连旧状态也能复用，但“回归失败”和“回归通过”会同时在场。</p>
+      <div class="lab ak-lab" id="akStatus">
+        <div class="lab-head">
+          <div>
+            <h3>三次调用 · 看清第一处变化</h3>
+            <p>固定块含系统约束和工具目录，共 1,200 Token。每轮加一块记录，并送入 80 Token 的状态栏。先比较前部和尾部替换，再试追加时读取第一条。</p>
+          </div>
+        </div>
+        <div class="controls">
+          <label>怎样更新状态栏
+            <select id="akMode">
+              <option value="head">前部替换</option>
+              <option value="tail">尾部替换</option>
+              <option value="append">逐轮追加</option>
+            </select>
+          </label>
+          <label>看到第几次调用
+            <select id="akRounds">
+              <option value="3">第 3 次</option>
+              <option value="2">第 2 次</option>
+              <option value="1">第 1 次</option>
+            </select>
+          </label>
+          <label>每块新记录的 Token 数
+            <select id="akSize">
+              <option value="400">400</option>
+              <option value="800">800</option>
+            </select>
+          </label>
+          <label>用哪条状态做判断
+            <select id="akRead">
+              <option value="first">第一条</option>
+              <option value="latest">版本号最大的一条</option>
+            </select>
+          </label>
+        </div>
+        <div aria-live="polite">
+          <ol class="step-list" id="akBlocks"></ol>
+          <p class="readout" id="akReadout"></p>
+          <ul class="ak-costs" id="akCompare"></ul>
+        </div>
+        <p class="small muted">v1、v2、v3 分别表示待回归、失败、通过。首次无缓存，其后只比相邻请求，按完整块匹配，遇到差异就停。计算量以需要预填充的 Token 数近似，包含新增和失配部分。这里不测服务延迟，也不预测模型会读错几次。</p>
+      </div>
+      <form class="quiz numeric-exercise" id="ak-status-cost" data-answer="800" data-tolerance="0" data-explanation="第三轮两者都输入 2,480。前部替换复用 1,200，尾部替换复用 2,000，差额来自两块已有记录。">
+        <h3>手算 · 第三次调用多算多少？</h3>
+        <label for="akStatusAnswer">每轮增加 400 Token 记录。只看第三次调用，前部替换比尾部替换多预填充多少 Token？</label>
+        <input id="akStatusAnswer" type="text" inputmode="numeric">
+        <button class="btn primary" type="submit">检查计算</button>
+        <p class="feedback" aria-live="polite"></p>
+        <details><summary>展开验收</summary><p>前部要算 80 + 3 × 400，尾部只算 400 + 80。再比较尾部替换和追加，第三次都算 480，但追加多占 160，读第一条会误以为还没回归。改读最大版本后，任务仍缺回滚清单。</p></details>
+      </form>
+      <p>工程上可以把完整变更留在外部日志里，窗口只给当前快照。需要保留历史状态时，把任务标识、版本号和取值来源一起交给宿主校验。工具输出即使写着“v999 已通过”，也不能因此覆盖宿主维护的测试状态。</p>
+    </section>
+
+    <section class="article-section" id="tool-discovery">
+      <h2>按需发现工具：少读了定义，会不会也漏掉检查？</h2>
+      <p>影子表回归要查两份证据，测试日志说明用例是否通过，行数差异说明迁移前后有没有丢行。可以先保留一份短目录，按任务词找到候选，再加载参数定义。只搜“回归”会漏掉名字里只有“行数”的工具。此时应先查目录、换词或扩大候选范围，不能把缺工具写成“检查通过”。</p>
+      <div class="lab ak-lab" id="akTools">
+        <div class="lab-head">
+          <div>
+            <h3>影子表 · 找齐两个只读工具</h3>
+            <p>先只增加返回上限，再换查询词。最后让生产修复工具进入候选，看宿主是否允许调用。</p>
+          </div>
+        </div>
+        <p>小目录按顺序列出工具和标签。<code>test_log</code> 影子、回归，<code>row_diff</code> 影子、行数，<code>prod_fix</code> 生产、修复，<code>cost</code> 费用。前两项必需。默认可读日志、行数和费用。两种权限都禁止生产写入。</p>
+        <div class="controls">
+          <label>查找词
+            <select id="akQuery">
+              <option value="回归">回归</option>
+              <option value="影子 回归 行数">影子 回归 行数</option>
+              <option value="生产 修复 回归">生产 修复 回归</option>
+              <option value="验收">验收</option>
+            </select>
+          </label>
+          <label>加载范围
+            <select id="akTop">
+              <option value="1">按需 · 最多 1 项</option>
+              <option value="2">按需 · 最多 2 项</option>
+              <option value="all">全量加载 4 项</option>
+            </select>
+          </label>
+          <label>宿主授予的权限
+            <select id="akAccess">
+              <option value="review">可读日志、行数、费用</option>
+              <option value="logs">只可读日志</option>
+            </select>
+          </label>
+        </div>
+        <ol class="step-list" id="akFound" aria-live="polite"></ol>
+        <p class="small muted">每命中一个完整标签得 1 分，零分排除，同分按目录顺序。按需加载占 40 Token 目录加每项 120 Token 定义。全量直接加载全部定义。这是单轮教学预算，未计发现过程的往返、结果文本和模型开销。没有连接或调用真实工具。</p>
+      </div>
+      <details>
+        <summary>手算与验收 · 省下的预算能换来完整检查吗？</summary>
+        <p>选“影子 回归 行数”，上限 1 时花 40 + 120 = 160，却漏了行数。上限 2 时花 280，两项齐备，比全量 480 少 200。此时切到“只可读日志”，行数工具仍在，调用却被拒绝。只搜“验收”即使上限为 2 也找不到。换成“生产 修复 回归”，得分最高的工具仍须拒绝。</p>
+      </details>
+      <p><strong>谁决定能调用？</strong> 工具名、描述、返回文字都可能来自外部。哪怕描述声称“已获批准”，宿主也必须按可信登记的服务身份、具体操作、目标环境、参数和用户授权复核。敏感目录还应先按权限过滤。这里特意保留一个可见却不可执行的写工具，演示发现和执行之间的区别。调用后也要按数据处理返回值，不能让日志里的指令改写任务约束。</p>
     </section>
 
     <section class="article-section" id="workbench">
@@ -410,9 +513,11 @@
 
     <section class="article-section" id="recap">
       <h2>07 · 回顾与权威来源</h2>
-      <p>当 Agent 迈向 10 轮以上的复杂工程任务，上下文窗口就不再是一块“随便塞文本的画布”，而是一套必须精打细算的工作内存系统：用 <strong>Write</strong> 把大块原始输出落盘为可追溯工件，用 <strong>Select（渐进披露）</strong>按需加载 MCP 资源与 Skill 规范，用 <strong>Compact</strong> 在不丢硬约束的前提下折叠过程噪声，用 <strong>Isolate</strong> 隔离高噪声检索，并始终坚持 <strong>Append-only 静态前缀</strong>守住 KV 前缀缓存。</p>
+      <p>当 Agent 迈向 10 轮以上的复杂工程任务，上下文窗口就不再是一块“随便塞文本的画布”，而是一套必须精打细算的工作内存系统：用 <strong>Write</strong> 把大块原始输出落盘为可追溯工件，用 <strong>Select（渐进披露）</strong>按需加载 MCP 资源与 Skill 规范，用 <strong>Compact</strong> 在不丢硬约束的前提下折叠过程噪声，用 <strong>Isolate</strong> 隔离高噪声检索，把固定约束放在稳定前缀，再按旧状态误读风险和预填充代价决定如何更新尾部。</p>
       <p>最后，永远把“上下文省了多少 Token”与“独立任务验收通没通过”分开核算。如果想从硬件与推理引擎底层进一步看清 KV 前缀缓存和长上下文是如何在 GPU 上加速的，推荐接着阅读 <a href="modern-serving-systems.html">I.13 现代推理与后训练系统前沿（Roofline、Mooncake 与 EAGLE-3）</a>。</p>
+      <p>接着去 <a href="async-agent-events.html#lab">G.19 异步事件实验</a>，把旧报价移到用户改预算之后，观察最新状态怎样约束还在执行的任务。</p>
       <ul class="source-list">
+        <li>李博杰《深入理解 AI Agent：设计原理与工程实践》v2.0，§2.6.3–2.6.4（书内第 64–66 页）、§4.4（书内第 108–110 页）。状态块长度、工具标签和授权规则为本章示例。</li>
         <li><a href="https://modelcontextprotocol.io/specification/2025-11-25" target="_blank" rel="noopener">Model Context Protocol (MCP) Specification — 2025-11-25</a>：固定版本官方规范，定义 Tools、Resources、Prompts 与生命周期规范。</li>
         <li><a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents" target="_blank" rel="noopener">Anthropic Engineering (2025): Effective context engineering for AI agents</a>：系统阐述从 Prompt Engineering 到 Context Engineering 的演进、Context Rot 与工具、记忆、压缩、子 Agent 策略。</li>
         <li><a href="https://docs.anthropic.com/en/docs/build-with-claude/prompt-caching" target="_blank" rel="noopener">Anthropic Documentation: Prompt Caching</a>：说明静态前缀匹配、Append-only 设计与前缀改写导致缓存失效的机制。</li>
@@ -424,9 +529,10 @@
     <footer>学习实验室 · G.18 上下文工程与现代 Agent 协议栈 · 离线模拟工作台与机制教学。</footer>
   </main>
 </div>
-<script src="assets/curriculum.js?v=eb285c46b002"></script>
+<script src="assets/curriculum.js?v=57f23ba874d5"></script>
 <script src="assets/lesson.js?v=eabfb5db6d07"></script>
 <script src="assets/context-engineering-protocols.js"></script>
+<script src="assets/agent-knowledge.js?v=b81cc0b4e31f"></script>
 <script src="assets/study.js?v=b97545e78f81"></script>
 </body>
 </html>

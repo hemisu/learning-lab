@@ -3,13 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="理解固定工作流与观察驱动 Agent 循环的区别，拆解状态机转移、调用预算、停止边界与独立结果核验。">
-  <title>G.04 工作流与 Agent 循环 · 学习实验室</title>
+  <meta name="description" content="在青禾书店用七种编排完成同一任务，改动依赖、故障与预算，追踪关键路径、Token 和失败传播，再单步拆解 ReAct 与混合决策。">
+  <title>G.04 Agent 编排：工作流、ReAct 与混合决策 · 学习实验室</title>
   <link rel="stylesheet" href="assets/lesson.css">
   <link rel="stylesheet" href="assets/agent-workflows.css">
   <link rel="stylesheet" href="assets/agent-foundations.css">
   <link rel="stylesheet" href="assets/course-figures.css">
 <link rel="stylesheet" href="assets/study.css?v=9e62b0a04e22">
+  <link rel="stylesheet" href="assets/agent-orchestration.css?v=4aee01f4742e">
 </head>
 <body data-chapter="G.04">
 <a class="skip-link" href="#main-content">跳到正文</a>
@@ -23,15 +24,16 @@
 
     <header class="lesson-hero">
       <p class="eyebrow">G.04 · 从一次调用，到一个有终点的过程</p>
-      <h1>工作流与 Agent 循环</h1>
+      <h1>Agent 编排：工作流、ReAct 与混合决策</h1>
       <p class="lede">“查到了书”并不等于“完成了选书”。系统还需要核对库存、数量、运费与预算——如果首选书恰好缺货，程序下一步该做什么？本章把选择、执行、观察与核验拆成清晰可控的步骤，让每一次路径转向都有据可查。</p>
       <ul class="objectives">
+        <li>画出七种编排的依赖关系，在同一任务下比较关键路径、Token 和交付结果。</li>
         <li>分清固定工作流与根据观察动态决策的 Agent（智能体）控制方式。</li>
         <li>追踪目标、动作、工具返回结果和程序状态，理解一次循环如何更新已知信息。</li>
         <li>手算任务约束、调用预算与固定对照实验，区分“程序停止了”和“任务完成了”。</li>
       </ul>
       <div class="lesson-meta">
-        <span>建议 45–55 分钟</span>
+        <span>建议 60–75 分钟</span>
         <span>交互式状态机实验</span>
         <span>青禾书店模拟环境</span>
       </div>
@@ -83,6 +85,77 @@
         <li><strong>提交结果：</strong>带着完整的报价证据交付答案；如果没查到合适书籍或预算耗尽，则如实报告停止原因。</li>
       </ol>
       <p>“先搜索，再报价”存在明确的数据依赖——没有搜索返回的书号，就无法发起报价，因此这两步天然是串行的。面对更复杂的任务时，我们可以把大任务拆成若干子任务，但最终验收依然要回到最初的完成条件。</p>
+    </section>
+
+    <section class="article-section" id="orchestration-patterns">
+      <h2>从一份报价出发，怎样选择编排？</h2>
+      <p>假设店员已经把书号、库存和含运费金额写在一张单子上。你只想把它改写成读者看得懂的答复，一次模型调用就够了。现在抽走单子，要求系统先找书、再查价、遇到缺货还要换书。<strong>编排</strong>要回答三个问题。每一步等谁交付什么？谁能选择下一步？哪一种失败会阻止最终交付？</p>
+      <p>读图时，从左往右沿箭头找依赖。A、B 是按目录排序的两本书，方括号里的两条支路可以同时启动。每条路径最终都要过同一个程序核验器。</p>
+      <ul class="ao-map" aria-label="七种编排的路径、适用条件和代价">
+        <li><strong>单次调用</strong><b>备齐资料 → 写答复</b><span>输入已完整、产物容易检查时先试这一种。宿主可提前查 A，模型只组织文字。缺少库存回执时，换一种措辞也补不出事实。</span></li>
+        <li><strong>提示链</strong><b>挑书 → 报价 → 写答复</b><span>前一步产物能单独验收时，把提示拆开。第一步只交书号，宿主检查它是否来自目录，再查价。多了一次串行等待，误选书号也可能一路传下去。</span></li>
+        <li><strong>路由</strong><b>判条件 → A 或 B</b><span>分界清楚时，只跑命中的一支。例如低预算优先查 B。分错路会漏掉另一支，拿不准时要约定补查或交给人。</span></li>
+        <li><strong>并行汇总</strong><b>目录 → [ A ∥ B ] → 汇总</b><span>两份查询互不依赖且有空槽时，用额外调用换等待时间。找任一本可用书允许局部失败。要比较两本谁更便宜，则缺一份就不能下结论。</span></li>
+        <li><strong>评价与改进</strong><b>草稿 → 评价 ↺ 改稿</b><span>评价能指出可修复的缺口时再迭代。漏加运费就重算，缺货就换书取新证据。限制改稿次数，评价者反复说“再想想”无法增加库存信息。</span></li>
+        <li><strong>动态选下一步</strong><b>选动作 → 执行 → 观察 ↺</b><span>若后续调查方向取决于新线索，可让模型在允许动作里选择。每轮都要付决策成本，也要处理选错工具、重复查询和停止过早。</span></li>
+        <li><strong>混合编排</strong><b>固定查 A → 异常才转入循环</b><span>常见请求走短路径，例外情况再开放选择。进入和退出循环时都带上已查书号、回执和剩余额度，避免重新花一遍预算。</span></li>
+      </ul>
+      <h3>把 ReAct 放回这张图</h3>
+      <p>ReAct 把推理（Reasoning）与行动（Acting）交替组织起来。可以把一次转向记成下面这条短记录，只记可核对的依据和动作。真实模型的内部思考过程无法从这张表读出。</p>
+      <div class="foundation-flow" role="img" aria-label="A 缺货后只排除 A，查询 B 后用新证据提出完成">
+        <span>观察 · A 报价 40 元，库存 0</span>
+        <span>判断 · 排除 A，B 尚未查过</span>
+        <span>行动 · 申请 quote(bk-02, 1)</span>
+        <span>新观察 · B 库存 5，含运费 32 元</span>
+      </div>
+      <p>把第一格改为“超时”，你还敢排除 A 吗？超时只说明这次没有拿到结果。可以重试一次只读请求，也可以先查 B。若这两种例外已覆盖全部需求，直接写成分支就能重现同一轨迹。只有遇到难以穷举的新情况，才值得进一步测试模型选择能否带来收益。</p>
+    </section>
+
+    <section class="article-section" id="orchestration-lab">
+      <h2>统一编排工作台 · 一条依赖能改变什么？</h2>
+      <p>先把搜索范围限定在前两本数学书，找一本有货、含运费不超预算的书。A 是《数学入门》，B 是《概率小故事》。下面沿用原目录、报价工具和六项核验，所有模式从空记录开始，最多同时发出两次查询。下方的<a href="#loop">单步实验</a>会恢复完整目录，设置彼此独立。</p>
+      <div class="lab">
+        <div class="lab-head">
+          <div><h3>青禾书店 · 同题跑七种编排</h3><p>修改任一项立即重算。选择模式查看该行的执行明细。</p></div>
+          <span class="badge">本地规则模拟 · 不请求模型</span>
+        </div>
+        <form id="aoFlow">
+          <div class="controls ao-controls">
+            <label>查看模式<select name="mode">
+              <option value="single">单次调用</option><option value="chain">提示链</option><option value="route">路由</option>
+              <option value="parallel" selected>并行汇总</option><option value="revise">评价与改进</option>
+              <option value="react">动态选下一步</option><option value="hybrid">混合编排</option>
+            </select></label>
+            <label>目录与故障<select name="scenario"><option value="normal">正常</option><option value="stock">A 缺货</option><option value="timeout">首次发出的报价超时</option></select></label>
+            <label>含运费上限<select name="budget"><option value="40">40 元</option><option value="32">32 元</option><option value="25">25 元</option></select></label>
+            <label>工具上限（含搜索）<select name="limit"><option>4</option><option>3</option><option>2</option><option>1</option></select></label>
+            <label>并行汇总 · B 的前置节点<select name="edge"><option value="independent">仅需目录</option><option value="after">还需 A 报价成功</option></select></label>
+            <label>并行汇总 · 放行条件<select name="join"><option value="any">有一份合格即可</option><option value="all">须两份回执齐全</option></select></label>
+          </div>
+          <div class="toolbar"><button type="submit" class="btn primary">重新运行七种模式</button><button type="button" class="btn">恢复默认</button></div>
+        </form>
+        <p class="readout" id="aoSummary" role="status"></p>
+        <p class="small" id="aoPath"></p>
+        <ol class="ao-timeline" id="aoTimeline" aria-label="节点顺序、依赖、起止时间与教学 Token"></ol>
+        <p class="small">时间条共用同一刻度，重叠代表并行。前置编号指向上游节点。未执行的节点只标明何时被拦截，不计时、不扣费。超时会占用工具次数。</p>
+        <h4>同条件比较 · 每次只换编排</h4>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="七种编排对照，可横向滚动">
+          <table class="ao-results"><thead><tr><th>模式</th><th>结果</th><th>工具次数</th><th>教学 Token</th><th>逻辑毫秒</th></tr></thead><tbody id="aoModes"></tbody></table>
+        </div>
+        <details>
+          <summary>展开每种策略的决策规则与计费假设</summary>
+          <p>每行先搜索一次。单次调用由宿主查 A 后模拟一次答复，提示链多一步挑书。路由按金额上限分流，低于 40 元查 B，否则查 A。阈值是人为设定的经验规则，可能选错。报价工具超时时，这三种策略都不写答复。</p>
+          <p>并行汇总先派 A 再派 B，等已派的分支结束后按目录顺序选合格项，不做抢先返回。依赖和放行两个选项只改这一行。缺货是有效回执，超时没有回执。评价器检查回执、库存和金额，首稿未通过就换 B 改一次。动态规则在每次报价前和决定结束时选择动作，首次超时重试一次，缺货或超额就换书。混合模式先固定查 A，只在异常或不合格时接入同一动态规则。</p>
+          <p>搜索 40 ms，报价 A、B 各 100、80 ms，首次报价若超时则改计 150 ms。分流与最终核验各 10 ms。以上都计 0 Token。挑书与评价各 20 ms、60 Token，写答复、汇总、起草或改稿各 30 ms、90 Token，动态选动作每次 25 ms、70 Token。动态和混合模式直接交付结构化报价。这里只比较取得合格报价的成本，不评价文案质量。</p>
+          <p>时间和 Token 都是便于手算的假设值，不含排队、网络抖动与真实上下文长度。决策用公开规则模拟，不能据此估计模型速度、账单或成功率。</p>
+        </details>
+      </div>
+      <div class="formula">节点结束时间 = 最晚前置结束时间 + 本节点耗时<br>默认并行耗时 = 40 + max(100, 80) + 30 + 10 = 180 ms<small>从最终节点沿最晚结束的上游往回找，就得到一条决定总耗时的关键路径。Token 则要把所有已执行节点的用量相加，两条支路同时运行也要分别计费。</small></div>
+      <ol class="step-list">
+        <li><strong>先只改依赖。</strong>让 B 等 A 成功。总时长变为 260 ms，多出来的 80 ms 来自哪里？对照调用次数和 Token，检查有没有增加工作量。</li>
+        <li><strong>再让首次报价超时。</strong>沿前置编号找 B 为什么没能启动。撤掉 A → B 的依赖，B 又能独立返回。再要求两份回执齐全，看看这一次失败传播到了哪个节点。</li>
+        <li><strong>恢复默认，把工具上限改成 2。</strong>搜索和 A 已花光额度，仍可核验已有报价。接着把金额降到 32 元，观察哪一行在报价前就选择了 B。再降到 25 元，区分“检查过两本都不合适”和“只查过一本就停了”。</li>
+      </ol>
     </section>
 
     <section class="article-section" id="controllers">
@@ -479,6 +552,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s labs/agent_foundations
       <p>读完本章后，你应该能拿着一条执行轨迹指出：哪一步只是提出了请求，哪一步真正调用了工具，哪条观察让路径发生了转向，以及循环最终为何停止。接下来可以阅读 <a href="react-paper.html">G.P1 ReAct 论文插页</a>深入理解“推理与行动交替”的经典研究，或直接进入 <a href="context-state-memory.html">G.05 上下文、状态与记忆</a>，看看信息如何在多轮循环中被保留、选择或遗失。（注：本章按目录固定顺序选书，个性化推荐建模将在 C 篇展开。）</p>
       <h3>延伸阅读与参考来源</h3>
       <ul class="source-list">
+        <li>李博杰《深入理解 AI Agent：设计原理与工程实践》v2.0，§1.2.4（书内第 22–25 页）、§10.1–10.5（第 269–292 页）。本页的书店策略与成本数值为课程自设。</li>
         <li><a href="https://www.anthropic.com/research/building-effective-agents">Anthropic，Building effective agents（2024-12-19）</a>：系统阐述了预定义工作流与自主 Agent 的区别、从简单基线起步的原则以及循环停止边界。</li>
         <li><a href="https://arxiv.org/abs/2210.03629v3">Yao 等，ReAct: Synergizing Reasoning and Acting in Language Models（ICLR 2023，arXiv v3）</a>：提出在语言推理与外部工具行动之间交替推进的经典范式。</li>
       </ul>
@@ -487,10 +561,11 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s labs/agent_foundations
     <nav class="chapter-pagination" id="chapterPagination" aria-label="章节切换"></nav>
   </main>
 </div>
-<script src="assets/curriculum.js?v=eb285c46b002"></script>
+<script src="assets/curriculum.js?v=57f23ba874d5"></script>
 <script src="assets/lesson.js?v=eabfb5db6d07"></script>
 <script src="assets/agent-workflows.js"></script>
 <script src="assets/agent-foundations-workflow.js"></script>
+<script src="assets/agent-orchestration.js?v=1601f2fa847f"></script>
 <script src="assets/study.js?v=b97545e78f81"></script>
 </body>
 </html>

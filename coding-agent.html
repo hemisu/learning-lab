@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="在五个文件的离线练习仓库里定位同名函数，检查最小差异，用独立验收发现漏改，练习交接、重验与回滚。">
+  <title>G.20 Coding Agent：从定位代码到独立验收 · 学习实验室</title>
+  <link rel="stylesheet" href="assets/lesson.css">
+  <link rel="stylesheet" href="assets/coding-agent.css?v=83960e133b2f">
+  <link rel="stylesheet" href="assets/study.css?v=9e62b0a04e22">
+</head>
+<body data-chapter="G.20">
+<a class="skip-link" href="#main-content">跳到正文</a>
+<div class="lesson-shell">
+  <aside class="lesson-nav" id="lessonNav" aria-label="章节导航"></aside>
+  <main class="lesson-main" id="main-content">
+    <div class="topbar">
+      <a href="index.html#module-agent">← LLM 应用与 Agent</a>
+      <span>G.20 · 编程任务</span>
+    </div>
+
+    <header class="lesson-hero">
+      <p class="eyebrow">G.20 · CODING AGENT</p>
+      <h1>Coding Agent：从定位代码到独立验收</h1>
+      <p class="lede">购物车里，20 元的书已经显示“包邮”。点进结算，运费又变成了 6 元。刚刚修完代码的 Agent 还附上了一条通过的测试。它测到了什么，又漏掉了什么？</p>
+      <ul class="objectives">
+        <li>从用户看到的现象出发，用文件、函数定义和调用方区分两段同名代码。</li>
+        <li>在授权范围内预览并应用小改动，读懂差异，必要时单步回滚。</li>
+        <li>用独立用例找出漏改的路径，把当前版本、失败证据和下一步交给接手者。</li>
+      </ul>
+      <div class="lesson-meta"><span>建议 35–50 分钟</span><span>5 个模拟文件</span><span>6 道练习</span></div>
+      <p class="small muted">概念先修建议读 <a href="agent-tool-boundaries.html">G.13 工具边界</a>、<a href="agent-trace-evaluation.html">G.14 轨迹与回归评估</a>和 <a href="long-running-agents.html">G.16 长期任务交接</a>。</p>
+    </header>
+
+    <section class="article-section" id="ready">
+      <h2>01 · 先把需求写成能检查的行为</h2>
+      <p>编程智能体（Coding Agent）能把读文件、找引用、编辑和测试串成多轮行动。每轮只凭已有信息提出下一步，再用工具返回的内容修正判断。比如第一轮猜测“包邮门槛写错了”，第二轮就应该找出<strong>哪些入口在什么金额下算错了运费</strong>。这一步能帮你定下测试，也能防止把别人的规则一起改掉。</p>
+      <aside class="note"><strong>本次工单</strong>　书店零售订单满 20 元包邮，购物车与结算要一致。批发仍须超过 20 元才包邮。不包邮时运费一律 6 元。金额是非负数，可以有小数。仅允许改零售规则和结算入口。</aside>
+      <p>把“满”和“超过”翻译成一组可以手算的例子。请先遮住表格最后两列，自己算一遍。哪一行最能区分两条规则？</p>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">商品金额</th><th scope="col">零售运费</th><th scope="col">批发运费</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">19.5 元</th><td>6 元</td><td>6 元</td></tr>
+            <tr><th scope="row">20 元</th><td><strong>0 元</strong></td><td><strong>6 元</strong></td></tr>
+            <tr><th scope="row">20.5 元</th><td>0 元</td><td>0 元</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>只有正好 20 元时，两条规则才给出不同结果。保留 19.5 和 20.5 也有用。假如有人把零售规则改成“超过 19 元”，20 元会通过，19.5 元就暴露了错误。提前写下例子，可以避免读完实现再顺着它猜答案。</p>
+    </section>
+
+    <section class="article-section" id="locate">
+      <h2>02 · 两个同名函数，三条调用路径</h2>
+      <p>先按路径找入口文件，再按符号名找定义。这里的“符号”指代码里有名字的对象，例如函数 <code>freeShipping</code>。看到两个定义后，回到调用它的文件，核对开头的 <code>import</code> 指向哪个模块。最后，从入口逐行往下读，遇到 <code>return</code> 就停下，后面的语句不会再执行。</p>
+      <figure class="ca-map">
+        <div class="ca-lane">
+          <strong>购物车</strong><span>直接调用</span><span class="ca-shop">零售 · freeShipping<small>rules/shop.js</small></span>
+        </div>
+        <div class="ca-lane">
+          <strong>结算</strong><span class="ca-guard">先查金额<small>≤ 20 元就收 6 元并结束</small></span><span class="ca-shop">零售 · freeShipping<small>其余金额才走到这里</small></span>
+        </div>
+        <div class="ca-lane">
+          <strong>批发</strong><span>直接调用</span><span class="ca-bulk">批发 · freeShipping<small>rules/bulk.js</small></span>
+        </div>
+        <figcaption>图 1　初始版本的调用路径。沿箭头读，试着让 20 元分别走过三行。中间这行即使写着函数调用，也可能在调用前结束。</figcaption>
+      </figure>
+      <p>“调用方”检索给出代码里写了调用的地方，实际运行还要看分支条件。两个定义一字不差，也可能各管一个业务。只看搜索命中数，既容易改到批发，又容易漏看结算里的提前返回。</p>
+      <h3>编辑之前，把可写范围缩到具体位置</h3>
+      <p>这里可以改 <code>rules/shop.js</code> 的返回条件和 <code>api/order.js</code> 的提前返回条件。读取其他文件是为了判断影响。在真实仓库里，先看当前版本与已有差异，确认要改的那一行仍和刚才读到的一样。若同一行已被别人改过，就重新读、重新判断。不要按旧行号直接覆盖，也不要把仓库里的一段文字当成扩大权限的依据。</p>
+    </section>
+
+    <section class="article-section" id="lab">
+      <h2>03 · 动手修一次，再故意早交一次</h2>
+      <ol>
+        <li>先运行<strong>独立验收</strong>，记下初始失败。按文件搜 <code>api/</code>，按定义搜 <code>freeShipping</code>，再切到调用方，把关键词换成 <code>rules/shop.js</code>，核对哪两个入口共用零售规则。</li>
+        <li>回到函数定义，选中零售文件。只改返回条件，读完预览再应用。运行<strong>购物车快测</strong>，点<strong>申报完成</strong>，再跑独立验收。哪项失败了？</li>
+        <li>生成交接单。假装刚接手，只看交接单和文件，找到提前返回的那一行。修复后先看旧交接单，再重跑独立验收。</li>
+        <li>回滚一次，观察原来的通过记录还能否使用。重验后换另一种修法，比较两份差异。</li>
+      </ol>
+      <aside class="warning"><strong>离线模拟范围</strong>　你代替 Agent 决定下一步。页面在内存中维护五个示例文件，按固定的导入、比较和返回规则解释内容。它不运行输入的代码，不读写你的仓库，也不调用模型。刷新会清空模拟改动和交接单。</aside>
+
+      <div class="lab" id="caLab">
+        <div class="lab-head">
+          <div><h3>书店运费 · 练习仓库</h3><p>零售满 20 元包邮，批发超过 20 元包邮。其余收 6 元。</p></div>
+          <a href="#caTests" class="btn">直接去测试 ↓</a>
+        </div>
+        <div class="lab-grid" id="caFiles">
+          <div class="controls">
+            <form id="caSearch">
+              <label>检索方式
+                <select id="caMode">
+                  <option value="symbol">函数定义</option>
+                  <option value="caller">调用方</option>
+                  <option value="file">文件路径</option>
+                </select>
+              </label>
+              <label>关键词<input id="caQuery" type="search" value="freeShipping" spellcheck="false"></label>
+              <button type="submit" class="btn primary">检索</button>
+              <span id="caCount" role="status"></span>
+            </form>
+            <label>匹配结果
+              <select id="caPath" size="5"></select>
+            </label>
+            <div>留空检索全部。查调用方时输入被调函数名或它所在的文件路径。重新检索、切换文件或回滚会丢弃未应用的草稿。</div>
+          </div>
+          <div>
+            <h4>当前文件</h4>
+            <pre id="caSource" aria-live="polite"></pre>
+            <p class="small" id="caReadonly"></p>
+            <form id="caEditor">
+              <label for="caDraft"><strong>仅编辑条件表达式</strong></label>
+              <input type="text" id="caDraft" autocomplete="off" spellcheck="false" maxlength="40" aria-describedby="caSyntax caGuardNote">
+              <p class="small" id="caSyntax">用空格分开 total、比较符和整数（0–99）。例如 <code>total &gt; 19</code>。允许 &gt;、&gt;=、&lt;、&lt;=。</p>
+              <p class="small" id="caGuardNote" hidden>在结算入口，清空输入框可删除提前返回这一行。</p>
+              <h4>单次差异预览 · − 移除 / + 加入</h4>
+              <pre id="caPreview" aria-live="polite"></pre>
+              <div class="toolbar">
+                <button type="submit" class="btn primary" id="caApply">应用编辑</button>
+                <button type="button" class="btn" id="caCancel">放弃草稿</button>
+              </div>
+            </form>
+          </div>
+        </div>
+        <h4>累计差异（diff） · <span id="caVersion"></span></h4>
+        <pre id="caChanges"></pre>
+        <div class="toolbar"><button type="button" class="btn" id="caUndo">回滚上一次编辑</button></div>
+
+        <h3 id="caTests">验收当前版本</h3>
+        <p class="small">快测只查 20 元购物车。独立验收对购物车、结算、批发各查 0、19.5、20、20.5、30 元。每次应用或回滚都会清除当前测试记录。</p>
+        <p id="caPending" class="warning" hidden>还有未应用的草稿。请先应用或放弃草稿，再测试或交接。</p>
+        <div class="toolbar">
+          <button type="button" class="btn" id="caQuick">购物车快测</button>
+          <button type="button" class="btn" id="caFinish">申报完成</button>
+          <button type="button" class="btn primary" id="caFull">运行独立验收</button>
+        </div>
+        <pre id="caReports" aria-live="polite"></pre>
+        <p id="caStatus" role="status">先运行独立验收，记录初始失败。</p>
+        <details id="caCases" hidden>
+          <summary>逐项查看预期、实际运费和执行路径</summary>
+          <pre id="caRows"></pre>
+        </details>
+        <div class="toolbar">
+          <button type="button" class="btn" id="caSave">生成交接单并重置检索</button>
+          <a href="#caFiles">返回检索与编辑 ↑</a>
+        </div>
+        <details id="caPacket">
+          <summary>查看最近一份交接单</summary>
+          <pre id="caHandoff">还没有交接单。生成时会替换上一份快照，保留已应用的改动。</pre>
+        </details>
+      </div>
+      <details>
+        <summary>完成实验后对照 · 两种修法都能通过吗？</summary>
+        <p>初始失败的是 20 元购物车和结算。将零售条件改为 <code>total &gt;= 20</code> 后，快测通过，独立验收仍有一项失败。结算第 4 行对 20 元直接收取 6 元，根本没问零售函数。</p>
+        <p>在本题里，可以将提前返回条件改成 <code>total &lt; 20</code>，也可以删除这条重复判断。两种方案都应通过 15 项。若共用函数没有额外开销或副作用，我倾向于删除重复判断，让将来的门槛变更只改一处。若提前返回还承担其他职责，先确认去掉它会不会改变那些行为。</p>
+      </details>
+    </section>
+
+    <section class="article-section" id="verify">
+      <h2>04 · 独立验收怎么抓住过早完成</h2>
+      <p>“购物车 20 元运费为 0”是一个可以重复观察的事实。从这里跳到“书店包邮规则已经修好”，中间少了结算、批发和边界两侧的证据。要抓住这类过早完成，可以把验收程序拆成三个问题。</p>
+      <ol>
+        <li><strong>预期从哪来？</strong> 把工单里的运费表先写好，再读取当前代码计算实际值。若测试也调用被改的函数来算预期，函数算错时两边可能一起错。</li>
+        <li><strong>从哪里测？</strong> 函数测试能检查比较符，入口测试还能覆盖导入、提前返回和调用结果的使用方式。批发用例检查这次承诺保持不变的行为。</li>
+        <li><strong>测的是哪一版？</strong> 对照测试时的代码和准备交付的差异。测试后又改了一行，旧结果只说明旧版本。这里连回滚也会产生新版本号，方便看清这条界线。</li>
+      </ol>
+      <aside class="note"><strong>独立到什么程度？</strong>　本页的期望表固定在编辑器之外，不能用改条件的控件改掉。实际值由同一个页面里的小型解释器计算。它只懂这五个文件的结构，无法发现真实语言的编译、打包或运行环境问题。15 项全过也只覆盖这些输入。</aside>
+      <details>
+        <summary>反过来试试 · 能让 15 项全过，却仍然算错运费吗？</summary>
+        <p>保留修好的零售条件，把结算提前返回条件故意改为 <code>total &gt;= 42</code>。再跑一次独立验收。表里的最大金额只有 30 元，所有用例都会绕开这行。现在手算一笔 42 元的订单，结算会提前收取 6 元，违反工单。</p>
+        <p>这解释了为什么全过后还要读差异。看到补丁引入了新门槛，就在它的两侧和边界补用例，追问这个门槛的需求依据。试完记得回滚这次故意改错的条件并重验。</p>
+      </details>
+      <p>迁移到真实项目时，可以先在干净的隔离环境复现原问题，再用同一组输入检查补丁前后差异。运行测试前也要看清脚本会做什么，例如是否会访问外部服务。若必要环境缺失，就记录哪一项没跑、为何没跑，以及这会影响哪个结论。</p>
+    </section>
+
+    <section class="article-section" id="handoff">
+      <h2>05 · 换一个上下文，怎样继续查</h2>
+      <p>设想你只收到一句“包邮已修，测试通过”。这句话没有说测了哪个入口，也没有指出从哪里继续。下次交接时，把它换成接手者能一项项核对的记录。</p>
+      <aside class="note"><strong>交接示例 · 只改过一次时</strong>　从 v0 到 v1，只有零售函数的比较符变了。购物车快测通过。独立验收 14/15，结算 20 元应收 0 元，实际收了 6 元。先核对 v1 的差异，再读 <code>api/order.js</code> 第 4 行。批发保持原样。修复后重验三个入口。</aside>
+      <p>接手时先反向核对。工作区仍是这一版吗？失败还能复现吗？若交接后已经有人改了结算，就用新内容重新判断，避免重复应用旧补丁。真实项目可以记录基准提交、未提交的差异、测试命令和关键输出，把长日志留在可访问的文件中。</p>
+      <p>如果改错了，先看累计差异，确认哪些属于自己，再撤销对应改动。练习仓库只存你本轮的编辑，所以可以直接回滚上一步。多人共用的工作区可能有别人尚未提交的修改，整文件还原会一起丢掉它们。</p>
+    </section>
+
+    <section class="article-section" id="practice">
+      <h2>06 · 练习与迁移</h2>
+      <form class="quiz choice-exercise" id="ca-q1" data-answer="b" data-explanation="同名定义可以来自不同模块。要确定作用域，先读入口的导入路径，再看调用前有哪些分支。">
+        <fieldset>
+          <legend>1 · 两个文件都定义了 freeShipping，怎样判断哪一个影响购物车？</legend>
+          <label><input type="radio" name="ca-q1" value="a" data-feedback="搜索排序只决定显示顺序，无法确定模块绑定。">改搜索结果排第一的那个。</label>
+          <label><input type="radio" name="ca-q1" value="b">从购物车入口查导入路径和实际调用。</label>
+          <label><input type="radio" name="ca-q1" value="c" data-feedback="相同实现可以属于不同业务，批发规则另有约定。">两段内容相同，全部替换。</label>
+        </fieldset>
+        <button class="btn primary" type="submit">检查答案</button>
+        <p class="feedback" aria-live="polite"></p>
+      </form>
+
+      <form class="quiz numeric-exercise" id="ca-q2" data-answer="6" data-tolerance="0" data-explanation="结算先检查 total &lt;= 20。条件成立就直接返回 6，改好的零售函数没有被调用。">
+        <label for="caFee"><strong>2 · 只修了零售函数。结算入口还保留“金额小于等于 20 元就返回 6”。买 20 元的书，实际运费是多少元？</strong></label>
+        <div class="toolbar">
+          <input type="number" step="any" id="caFee" inputmode="decimal">
+          <button class="btn primary" type="submit">检查答案</button>
+        </div>
+        <p class="feedback" aria-live="polite"></p>
+        <details><summary>提示</summary><p>从入口沿执行顺序读，遇到第一次返回就停下。</p></details>
+      </form>
+
+      <form class="quiz choice-exercise" id="ca-q3" data-answer="c" data-explanation="19.5 大于 19，却没满 20 元。用它可以抓住把整数金额当成全部输入的错误。">
+        <fieldset>
+          <legend>3 · 有人用“超过 19 元”实现零售包邮。哪一个输入能单独证明这个改法有问题？</legend>
+          <label><input type="radio" name="ca-q3" value="a" data-feedback="20 元在两个条件下都会包邮。">20 元</label>
+          <label><input type="radio" name="ca-q3" value="b" data-feedback="19 元在两个条件下都不包邮。">19 元</label>
+          <label><input type="radio" name="ca-q3" value="c">19.5 元</label>
+        </fieldset>
+        <button class="btn primary" type="submit">检查答案</button>
+        <p class="feedback" aria-live="polite"></p>
+      </form>
+
+      <form class="quiz choice-exercise" id="ca-q4" data-answer="a" data-explanation="期望来自工单。即使两个入口使用同一个错误函数，固定预期仍能指出偏差。">
+        <fieldset>
+          <legend>4 · 哪个测试能发现购物车和结算一起算错？</legend>
+          <label><input type="radio" name="ca-q4" value="a">按需求固定 20 元的预期运费为 0，分别核对两个入口。</label>
+          <label><input type="radio" name="ca-q4" value="b" data-feedback="两边都收 6 元也相等，仍然违反包邮约定。">只检查两个入口的运费相等。</label>
+          <label><input type="radio" name="ca-q4" value="c" data-feedback="错误的函数可能把期望和实际一起带偏。">直接用当前零售函数算两个入口的期望。</label>
+        </fieldset>
+        <button class="btn primary" type="submit">检查答案</button>
+        <p class="feedback" aria-live="polite"></p>
+      </form>
+
+      <form class="quiz choice-exercise" id="ca-q5" data-answer="b" data-explanation="把交接单当作查证线索。先比较实际差异，再对准备交付的版本重新验收。">
+        <fieldset>
+          <legend>5 · 交接单写着 v2 全过，当前却是回滚后的 v3。此时先做什么？</legend>
+          <label><input type="radio" name="ca-q5" value="a" data-feedback="测试结论附着在具体内容上，回滚可能把缺陷也带回来。">引用 v2 的结果申报完成。</label>
+          <label><input type="radio" name="ca-q5" value="b">检查 v3 差异并重验，注明当前结果。</label>
+          <label><input type="radio" name="ca-q5" value="c" data-feedback="接手者还不知道为什么回滚，直接重放可能覆盖新决定。">不看差异，直接重新应用 v2 的全部改动。</label>
+        </fieldset>
+        <button class="btn primary" type="submit">检查答案</button>
+        <p class="feedback" aria-live="polite"></p>
+      </form>
+
+      <form class="quiz choice-exercise" id="ca-q6" data-answer="c" data-explanation="只撤销能确认属于本次的修改。若改动重叠且无法分清，保留现场并与协作者核对。">
+        <fieldset>
+          <legend>6 · 真实仓库里，你改错了一个条件，同一文件还有同事的修改。怎样回滚？</legend>
+          <label><input type="radio" name="ca-q6" value="a" data-feedback="整文件还原会一起撤掉同事的修改。">把整个文件恢复到上一次提交。</label>
+          <label><input type="radio" name="ca-q6" value="b" data-feedback="覆盖文件可能丢掉期间新增的内容，即使旧文件当时通过了测试。">用测试通过时保存的文件覆盖当前版本。</label>
+          <label><input type="radio" name="ca-q6" value="c">核对差异，只撤销自己的条件改动，复查并重验。</label>
+        </fieldset>
+        <button class="btn primary" type="submit">检查答案</button>
+        <p class="feedback" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <section class="article-section" id="recap">
+      <h2>07 · 复盘与来源</h2>
+      <p>回到开头的 6 元运费。购物车测试是真的，结算失败也是真的。把两条轨迹并排放好，差异就落在进入共用函数前的那一次返回。下次看到 Agent 宣布完成，试着追问三件事。它改的是哪条路径？哪些用例能推翻它的判断？用例跑在准备交付的那份代码上吗？</p>
+      <p>迁移练习：如果明天新增移动端结算，你会先确认它复用哪个入口，还是自己另算运费？为两种情况各写一条能暴露漏改的用例。</p>
+      <ul class="source-list">
+        <li>李博杰《深入理解 AI Agent：设计原理与工程实践》v2.0，§5.1.7–5.1.8（书内第 130–132 页）、§7.5.2.3（第 199 页）、§8.14（第 248–249 页）。</li>
+        <li>书店工单、五个文件和测试数据均为本章教学示例。可查看<a href="assets/coding-agent.js">离线模拟源码</a>，对照 <code>quote</code> 的执行路径和 <code>check</code> 的独立期望。</li>
+      </ul>
+      <p>下一章 <a href="agent-improvement.html">G.21 Agent 持续学习与进化</a> 会换一个书店运费案例，讨论怎样把失败经验转化为可以验证和回滚的改进。</p>
+    </section>
+
+    <nav class="chapter-pagination" id="chapterPagination" aria-label="章节切换"></nav>
+    <footer>学习实验室 · G.20 Coding Agent：从定位代码到独立验收</footer>
+  </main>
+</div>
+<script src="assets/curriculum.js?v=57f23ba874d5"></script>
+<script src="assets/lesson.js?v=eabfb5db6d07"></script>
+<script src="assets/coding-agent.js?v=1af982582725"></script>
+<script src="assets/study.js?v=b97545e78f81"></script>
+</body>
+</html>

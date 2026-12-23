@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="assets/rag.css">
   <link rel="stylesheet" href="assets/agent-foundations.css">
   <link rel="stylesheet" href="assets/sequence-state-bridges.css">
+  <link rel="stylesheet" href="assets/agent-knowledge.css?v=efca5ebf7ec5">
 <link rel="stylesheet" href="assets/study.css?v=9e62b0a04e22">
 </head>
 <body data-chapter="G.02">
@@ -28,6 +29,7 @@
           <li>亲手切分文档片段，用词频、点积与余弦相似度手算检索排名。</li>
           <li>区分稀疏检索、稠密表示、混合融合与重排，看清 Top-k（最多取回的候选条数）与版本元数据各自的作用边界。</li>
           <li>通过四种证据对照，把召回不足、条件截断、版本过期和错误引用彻底区分开。</li>
+          <li>按缺失的证据改写查询，比较不同切块下的读取量，判断何时停止补查。</li>
         </ul>
         <div class="lesson-meta">
           <span>建议 45–60 分钟</span>
@@ -360,6 +362,61 @@
         </details>
       </section>
 
+      <section class="article-section" id="agentic-rag">
+        <h2>06 · Agentic RAG：拿到运费，为什么还要再查一次？</h2>
+        <p>顾客问：“同城普通现货订单未满 99 元，邮资多少？付款后多久寄出？”先把问题拆成两格，分别填<strong>运费</strong>和<strong>付款后的发货时限</strong>。哪怕第一条命中得分很高，只要它只写了运费，第二格就得留空。</p>
+        <p><strong>Agentic RAG</strong> 让上一次查到的内容决定下一步。把已核实的条款连同出处留下，用空格对应的问题改写查询。比如“寄出”换成条款里的“发货”，保留“同城普通现货、付款后”，不能顺手猜上天数。若缺的是顾客所在地，就该先问顾客。重排只能改变已有候选的顺序，补查才有机会拿回另一条原文。</p>
+        <h3>让片段带着上下文进入索引</h3>
+        <p>试着单读“款后，2 个工作日内发货”。什么订单？从哪一刻算起？做<strong>上下文感知分块</strong>时，可以先沿条款边界切，再把上级标题、版本或从相邻段落提取的适用范围附到检索文本上。保留原文坐标，引用时回查正文。若是模型补写的背景，还要检查它有没有擅自扩大适用范围。</p>
+        <div class="lab ak-lab" id="akSearch">
+          <div class="lab-head">
+            <div>
+              <h3>青禾书店 · 把两格证据补齐</h3>
+              <p>先把查询上限从 1 改成 3，读第二次查询。再切到定长块，观察为什么还有额度却停了。</p>
+            </div>
+          </div>
+          <div class="controls">
+            <label>跟踪哪种切块
+              <select id="akChunk">
+                <option value="context">标题加整句</option>
+                <option value="sentence">按句</option>
+                <option value="fixed">定长 16 字</option>
+              </select>
+            </label>
+            <label>下一次搜什么
+              <select id="akPolicy">
+                <option value="rewrite">按缺项改写</option>
+                <option value="repeat">沿用原查询</option>
+              </select>
+            </label>
+            <label>查询上限（含初查）
+              <select id="akLimit">
+                <option value="1">1 次</option>
+                <option value="2">2 次</option>
+                <option value="3">3 次</option>
+              </select>
+            </label>
+          </div>
+          <div aria-live="polite">
+            <ol class="step-list" id="akQueries"></ol>
+            <p class="readout" id="akEvidence"></p>
+            <h4>同一问题、同一查询策略下的开销</h4>
+            <ul class="ak-costs" id="akCosts"></ul>
+          </div>
+          <p class="small muted">只查上方书店资料中 2026-10-23 有效的版本，每次取词频余弦第一名，不重排。首查将顾客用语提取为关键词。两条补查模板事先写好，按运费、发货的顺序选第一个缺项。规则只从单块原文摘取完整条款，不跨块拼接，不调用模型。</p>
+          <p class="small muted">索引按全部检索文本计字符。读取按每次返回的文本累加，含标题、分隔符和重复命中，不计查询词与元数据。这里没有测向量索引字节数、Token 费用或耗时。</p>
+        </div>
+        <p><strong>何时停？</strong>两格齐全就交付。额度用完、下一条查询完全重复，或补查没有新增完整条款时，本例也停，只答有依据的部分。连续命中断句时，应检查索引边界。真实系统还要约束耗时与费用，并把同级冲突交给人核实。</p>
+        <form class="quiz numeric-exercise" id="ak-rag-cost" data-answer="22" data-tolerance="0" data-explanation="每条多 11 字，两次共多读 22 字。两种方案都支持两项，不能据此推断标题对其他问题无用。">
+          <h3>手算 · 这次加标题多读了多少字？</h3>
+          <label for="akRagAnswer">两次各返回一句，正文分别为 21、21 字。每句前加 11 字的标题和分隔符。比只读两句正文多读几字？</label>
+          <input id="akRagAnswer" type="text" inputmode="numeric">
+          <button class="btn primary" type="submit">检查计算</button>
+          <p class="feedback" aria-live="polite"></p>
+          <details><summary>展开验收</summary><p>改写、上限 3 次。按句读 42 字，加标题读 64 字，两者都应在第二次停，分别引 SH2 的 [0, 21) 和 [39, 60)。改为沿用原查询，只查一次，不能凭第一条报发货时间。</p></details>
+        </form>
+      </section>
+
       <section class="article-section" id="foundation-local">
         <h2>延伸实践 · 在本地构建并持久化检索索引</h2>
         <p>想进一步亲手对比 <strong>BM25、微型稠密向量和 RRF 混合检索</strong>，可以在本地终端运行本章配套的 Python 脚本（仅用 Python 标准库，在 CPU 上完成切块、skip-gram 词向量训练、持久化建库与跨进程查证）。动手前不妨先预测两个问题：在配套英文语料里，旧版运费 5 元、新版运费 8 元，面对查询 <code>shipping fee</code>，单纯靠字面相似度会自动偏向新版吗？当块长缩到 25 字符时，包含 <code>8 yuan</code> 的片段还能完整留住“境内订单、未满 99 元”这两个前提条件吗？</p>
@@ -468,6 +525,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s labs/agent_foundations
         <p>下一章 <a href="tool-calling.html">G.03 工具调用</a> 会把“查静态文档”推进到“调用带严格输入输出规范的外部工具”；随后的 <a href="agent-workflows.html">G.04 Agent 工作流</a> 将继续追踪多步执行里的状态变化与终止条件。</p>
         <h3>参考来源</h3>
         <ul class="source-list">
+          <li>李博杰《深入理解 AI Agent：设计原理与工程实践》v2.0，§3.3.4–3.3.5（书内第 93–96 页）。书店条款、改写与停止规则为本章教学示例。</li>
           <li>Lewis et al.，<a href="https://arxiv.org/abs/2005.11401v4">Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks</a>（RAG 原始论文：将参数化生成模型与外部检索记忆结合为潜变量模型）。</li>
           <li>Karpukhin et al.，<a href="https://arxiv.org/abs/2004.04906v3">Dense Passage Retrieval for Open-Domain Question Answering</a>（DPR：用双编码器为问题与段落学习统一稠密向量空间）。</li>
           <li>Manning、Raghavan、Schütze，<a href="https://www-nlp.stanford.edu/IR-book/html/htmledition/dot-products-1.html">Introduction to Information Retrieval · Dot products</a>（向量空间模型、词袋表示与余弦归一化）。</li>
@@ -478,12 +536,13 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s labs/agent_foundations
       <footer>学习实验室 · G.02 · 数值可追踪，证据有出处。</footer>
     </main>
   </div>
-  <script src="assets/curriculum.js?v=eb285c46b002"></script>
+  <script src="assets/curriculum.js?v=57f23ba874d5"></script>
   <script src="assets/lesson.js?v=eabfb5db6d07"></script>
   <script src="assets/rag.js"></script>
   <script src="assets/agent-foundations-rag.js"></script>
   <script src="assets/retrieval-objectives-core.js"></script>
   <script src="assets/retrieval-objectives-ui.js"></script>
+<script src="assets/agent-knowledge.js?v=b81cc0b4e31f"></script>
 <script src="assets/study.js?v=b97545e78f81"></script>
 </body>
 </html>

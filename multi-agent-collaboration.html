@@ -3,13 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="在同一个报价任务下对比单控制器、固定工作流与多角色协作，手算任务依赖、消息开销与逻辑耗时，并复现重复分工与旧版本覆盖故障。">
-<title>G.09 多 Agent 协作 · 学习实验室</title>
+<meta name="description" content="在青禾书店对照动态分工、对等复核与单控制器，追踪同源失败、独立证据和取消，再手算任务依赖、消息开销与逻辑耗时。">
+<title>G.09 多 Agent 协作：动态分工、证据与协调代价 · 学习实验室</title>
 <link rel="stylesheet" href="assets/lesson.css">
 <link rel="stylesheet" href="assets/multi-agent-collaboration.css">
 <link rel="stylesheet" href="assets/agent-foundations.css">
 <link rel="stylesheet" href="assets/course-figures.css">
 <link rel="stylesheet" href="assets/study.css?v=9e62b0a04e22">
+<link rel="stylesheet" href="assets/agent-orchestration.css?v=4aee01f4742e">
 </head>
 <body data-chapter="G.09">
 <a class="skip-link" href="#main-content">跳到正文</a>
@@ -24,16 +25,17 @@
 
 <header class="lesson-hero">
   <p class="eyebrow">G.09 · 多一个角色，也多一条协调路径</p>
-  <h1>多 Agent 协作：<br>分工之后，怎样重新合到一起？</h1>
+  <h1>多 Agent 协作：动态分工、证据与协调代价</h1>
   <p class="lede">查单价、查库存、查运费，确实可以交给三个不同角色分别去做。可如果两个角色都去查单价，库存依然是空的；如果一份旧运费最后才送达，大家还可能一起算出错误的总价。这一章，我们先画清任务依赖，再来核算多角色协作的真实收益与代价。</p>
   <ul class="objectives">
     <li>分清角色分工、工具并发与固定工作流，理解它们为什么不是同一件事。</li>
+    <li>让单控制器与多个角色拿到相同证据，判断改进究竟来自哪里。</li>
     <li>沿派工、执行、消息交付、共享状态合并与最终核验，逐步追踪数据流向。</li>
     <li>在同一任务下，手算工具成本、协调开销与逻辑完工时间。</li>
     <li>复现重复分工与过期覆盖两类典型故障，理解预算上限如何限制修复。</li>
   </ul>
   <div class="lesson-meta">
-    <span>建议 45–60 分钟</span>
+    <span>建议 60–75 分钟</span>
     <span>进阶 · 本地调度与状态实验</span>
   </div>
   <p class="small muted">本章沿用虚构的青禾书店报价场景，用确定性规则代替在线大模型来模拟角色行为，方便你把注意力集中在任务依赖、消息传递与成本核算上。</p>
@@ -49,7 +51,7 @@
     <span>依赖汇聚：三项结果齐备且版本一致后合并</span>
     <span>独立核验：2800 × 2 + 600 = 6200 分</span>
   </div>
-  <p>下方网页实验里的“单控制器 · 串行”专门用来展示最朴素的逐项等待过程；而文末的本地 Python 延伸实验会进一步让单控制器也使用 2 个并发槽，与固定工作流、多角色独立进程在完全相同的并发资源与 4 次调用上限下正面对比。只有先扣除“并发本身带来的加速”，我们才能公平评估“拆分多个角色”究竟有没有额外价值。</p>
+  <p>下方<a href="#workbench">调度实验</a>里的“单控制器 · 串行”专门用来展示最朴素的逐项等待过程；而文末的本地 Python 延伸实验会进一步让单控制器也使用 2 个并发槽，与固定工作流、多角色独立进程在完全相同的并发资源与 4 次调用上限下正面对比。只有先扣除“并发本身带来的加速”，我们才能公平评估“拆分多个角色”究竟有没有额外价值。</p>
 </section>
 
 <section class="article-section" id="roles">
@@ -145,6 +147,66 @@
     <li><strong>重复分工后的补救：</strong>收到三条结果却只覆盖了两个字段，于是在预算允许时补派一次库存查询；但先前多查的那次单价已经实际发生，它的调用次数和费用无法撤销。</li>
   </ol>
   <p>独立核验器绝不会把“几个角色意见一致”当作正确凭证：它会根据真实环境重新计算总价、核对书号与数量绑定、判断预算与库存是否可行，并逐一检查每条引用是否来自真实返回且为当前 v2 版本的工具记录。关于结果核验与预算边界的更多讨论，可以回看 <a href="agent-verification.html">G.06 外部验证</a> 与 <a href="agent-recovery.html">G.07 失败恢复</a>。</p>
+</section>
+
+<section class="article-section" id="delegation">
+  <h2>谁来决定还缺哪份证据？</h2>
+  <p>接着看运费。两位资料员都交回 v2 的 0 分，书店结算时却收了 600 分。追查才发现，两人分别打开了网页和手机应用，背后读的是同一份错误缓存。即使他们从没看过对方的答案，也会一起答错。这就是<strong>同源失败</strong>。版本检查能挡住旧消息，却挡不住标着当前版本的错误值。</p>
+  <ul class="ao-map" aria-label="三种协作结构如何处理运费分歧">
+    <li><strong>管理者动态拆分</strong><b>管理者 → 甲、乙<br>分歧 → 增派丙</b><span>先让甲查缓存、乙查账本。读完回执才决定是否请丙查结算服务。管理者保留总预算和验收权，能减少无用分工，但也可能漏派或积压消息。</span></li>
+    <li><strong>对等复核</strong><b>甲独立查 ↔ 乙独立查<br>互换依据 → 复核</b><span>先分别写下回执，再交换来源和计算式。若金额不同，按约定由甲查结算，乙检查地区和版本。适合彼此能复算的任务，必须约定分歧时谁继续查。</span></li>
+    <li><strong>去中心化协作</strong><b>公开待办 → 自行认领<br>回填证据 → 检查缺项</b><span>没有常驻的派工者。各节点从共享任务表认领自己有权限的缺项。适合工作量难预估的队列，但需要防止重复认领、失联后永久占用和各自宣布完成。</span></li>
+  </ul>
+  <p>对等复核描述<strong>谁检查谁</strong>，去中心化描述<strong>谁有权派工</strong>。两者可以同时存在。比如甲、乙自行认领任务后互相复算，也可以由一个管理者指定这对复核人。仅给同一个模型换两个角色名，无法保证它们拥有独立的信息来源。</p>
+  <h3>动态拆分从缺口开始</h3>
+  <ol class="step-list">
+    <li><strong>先确定可交付的字段。</strong>单价和库存已有当前回执，剩下的问题只有本地运费。管理者把“再检查一下”改成“核对本地区、v2、每单运费，并返回来源和原始调用编号”。</li>
+    <li><strong>把事实与别人的结论分开。</strong>两名查询者各自只收到地区、版本和获准读取的来源。第一轮不发送“另一人说免邮”，避免把复述当作独立判断。负责核算的人再看数量、上限和两份回执。上下文隔离能减少相互暗示，工具权限仍须宿主执行。</li>
+    <li><strong>等待新证据再决定分工。</strong>两路回执同源或冲突时，先查账户还剩几次额度。只有结算服务能提供新的裁决依据时才增派查询。没有可信裁决渠道，就保留分歧、交给人处理。</li>
+  </ol>
+  <details>
+    <summary>没有管理者时，怎样避免两个人同时补查？</summary>
+    <p>用任务号、地区、字段、目标版本和查询来源标识一次工作。两人都发现缺少结算回执时，由共享任务表原子地把“待领取”改成“已领取”，只有成功的一方能预留额度并调用工具。认领有时限，超时后先查原调用状态，再决定是否重新分派。接手时递增任务轮次，拒绝旧轮次的晚到结果覆盖新记录。</p>
+    <p>去中心化仍需共同的完成条件。只有必需字段齐备、冲突已处理、任务仍有效，才能发布一份结果。若每一方都等待对方先结束，队列即便空了也可能一直没有答案。</p>
+  </details>
+</section>
+
+<section class="article-section" id="evidence-comparison">
+  <h2>动手对照 · 两个人都同意，为什么还会算错？</h2>
+  <p>固定买 2 本 MA1。题面已经给出单价 2800 分和库存 5 本的有效回执，本实验只核对运费。先猜一猜，若两次查询都读到同一个错值，增加一个管理者能纠正它吗？</p>
+  <div class="lab">
+    <div class="lab-head">
+      <div><h3>青禾书店 · 运费复核</h3><p>单控制器、管理者和对等双方都有两个并发槽、相同来源权限、相同额度和裁决规则。修改设置后同时重跑三行。</p></div>
+      <span class="badge">规则模拟 · 只读查询</span>
+    </div>
+    <form id="aoReview">
+      <div class="controls ao-controls">
+        <label>查看交接记录<select name="team"><option value="solo">单控制器</option><option value="manager" selected>管理者派工</option><option value="peer">对等复核</option></select></label>
+        <label>两次独立发起的查询<select name="source"><option value="same">同一份错误缓存</option><option value="conflict">错误缓存与正确账本</option><option value="clean">两路来源都正确</option></select></label>
+        <label>两份回执同源时<select name="strict"><option value="no">相同数值就放行</option><option value="yes">要求补查结算服务</option></select></label>
+        <label>运费调用上限<select name="limit"><option>3</option><option>2</option></select></label>
+        <label>补查发出之后<select name="cancel"><option value="no">继续等回执</option><option value="yes">取消任务</option></select></label>
+        <label>含运费上限<select name="budget"><option value="6000">6000 分</option><option value="7000">7000 分</option></select></label>
+      </div>
+      <div class="toolbar"><button class="btn primary" type="submit">重新对照三种方式</button><button class="btn" type="button">恢复默认</button></div>
+    </form>
+    <p class="readout" id="aoReviewSummary" role="status"></p>
+    <ol id="aoEvents" class="step-list" aria-label="已执行的交接与合并步骤"></ol>
+    <div class="table-scroll" role="region" tabindex="0" aria-label="同来源和相同查询额度下的结果，可横向滚动">
+      <table class="ao-results"><thead><tr><th>协作方式</th><th>候选结论与核验</th><th>查运费次数</th><th>跨角色消息</th></tr></thead><tbody id="aoTeams"></tbody></table>
+    </div>
+    <p class="small">初查两路，数值冲突必补查，同源是否补查由你决定。只允许追加一次，结算服务在本题中约定为权威来源。每条跨角色派工、回执或取消通知各计一条消息。对等双方预先分好职责，互换回执，不另计派工。单控制器直接读取工具回执。消息数不含工具请求，也不折算成真实时延或 Token。</p>
+    <p class="small">终局核验器能读取模拟环境中的正确值，专门用于判分，不能替控制器免费修正报价。这里只模拟回执、分工与消息顺序，没有运行多个模型、进程或真实网络取消。</p>
+  </div>
+  <ol class="step-list">
+    <li><strong>看默认的同源失败。</strong>两份 0 分都标 v2。三个方案都算出 5600 分，低于 6000 分，却都被核验拒绝。只把同源规则改为补查，观察谁额外发出 R3，以及 6200 分为何能作为“超预算”的正确答案。</li>
+    <li><strong>保持规则，改为两路都正确。</strong>各行都少查了一次。再换成来源冲突，观察管理者何时才决定增派。只切换交接记录，核对单控制器也能拿到同样的 R3。三行的质量相同是本题共用规则的结果，不能据此断言所有协作任务都一样。</li>
+    <li><strong>只把上限降到 2。</strong>冲突已经发现，却没有额度裁决。恢复到 3 再选取消，第三次调用已经花掉，回执不能再合入。若改为两路都正确，根本没有补查，取消条件也不会触发。</li>
+  </ol>
+  <h3>怎样让讨论收敛？</h3>
+  <p>给每次复核设一个能改变结论的目标，例如“补一份来自结算服务的回执”。若新一轮只重复同一来源，就停止互评。达到轮次、调用或时间上限仍有冲突时，记录各自依据与缺口，返回未知或请人裁决。<strong>正确地报告超预算</strong>需要完整依据，<strong>因缺证据而停止</strong>不能算成同一种成功。</p>
+  <p>取消时先关闭父任务，停止新派工，通知在途子任务。已经发出的请求可能仍有费用，晚到消息只供追查，不能重新发布结果。若子任务涉及扣款等写入，还要按原业务编号核对是否已生效。取消等待本身不会撤销写入。</p>
+  <div class="note">选择协作方式时，先给单控制器同样的来源、复核机会和并发能力。再固定任务集和总预算，记录正确交付、错误放行、未知、用时与费用。若收益只来自新增账本，就先让单控制器接入账本。若隔离长材料或分开权限后仍能稳定减少错误，再考虑保留多角色。</div>
 </section>
 
 <section class="article-section" id="accounting">
@@ -355,6 +417,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s labs/agent_foundations
   <p>设计协作系统时，先看哪些子任务彼此独立，再明确每个角色的输入范围与交付格式；合并消息时用来源标识与版本号把关，生成结果前确认全部依赖齐全，最终由独立核验器按业务事实判分。只有把重复调用、通信耗时和失败成本都如实算进来，才能判断增加角色到底值不值得。</p>
   <p>从 G.01 到 G.09，我们已经把任务定义、检索证据、工具调用、循环控制、记忆管理、外部验证、失败恢复、公平评估和多角色协作串联了起来。工程落地时，建议先用单控制器或固定工作流建立可靠基线；只有在确实需要隔离上下文、细分权限或做广度探索，且实测收益能够覆盖协调代价时，再引入多 Agent 架构。接下来，你可以进入 <a href="model-adapters.html">G.10 真实模型接入</a>，动手把外层运行程序接到真实模型与持久化工具上；也可以前往 <a href="recommender-assistant-project.html">P.03 推荐助手项目</a>，在综合实战里把只读工具、来源校验、有限恢复与独立核验整合到同一套流程中。</p>
   <ul class="source-list">
+    <li>李博杰《深入理解 AI Agent：设计原理与工程实践》v2.0，§10.1–10.5（书内第 269–292 页），另参见 §1.2.4（第 22–25 页）。本章的运费故障、计费和裁决规则均为教学设定。</li>
     <li><a href="https://www.anthropic.com/research/building-effective-agents">Anthropic：Building effective agents（2024-12-19）</a>：梳理了固定工作流、并行子任务与协调者—执行者等常见设计模式。</li>
     <li><a href="https://www.anthropic.com/research/multi-agent-research-system">Anthropic：How we built our multi-agent research system（2025-06-13）</a>：结合研究型检索案例，讨论了多角色分工的职责边界、重复工作与通信开销问题。</li>
   </ul>
@@ -364,10 +427,11 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s labs/agent_foundations
 <footer>学习实验室 · G.09 · 先画依赖，再核算分工。</footer>
 </main>
 </div>
-<script src="assets/curriculum.js?v=eb285c46b002"></script>
+<script src="assets/curriculum.js?v=57f23ba874d5"></script>
 <script src="assets/lesson.js?v=eabfb5db6d07"></script>
 <script src="assets/multi-agent-collaboration.js"></script>
 <script src="assets/agent-foundations-review.js"></script>
+<script src="assets/agent-orchestration.js?v=1601f2fa847f"></script>
 <script src="assets/study.js?v=b97545e78f81"></script>
 </body>
 </html>

@@ -1,0 +1,28 @@
+.regression { overflow-wrap: anywhere; }
+.regression .reg-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 1rem;
+  margin: 1rem 0;
+}
+.regression label { min-width: 0; font-size: .92rem; }
+.regression :is(select, input, textarea) {
+  background: white;
+  border: 1px solid #a7bcd6;
+  border-radius: 6px;
+  padding: .45rem;
+  max-width: 100%;
+  min-height: 42px;
+}
+.regression .reg-controls :is(select, input), .regression textarea { display: block; width: 100%; }
+.regression :disabled { opacity: .65; cursor: default; }
+.regression .table-scroll table { min-width: 34rem; }
+.regression th:first-child { min-width: 6rem; }
+.regression pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.regression li { padding: .25rem; }
+.regression .feedback:not(:empty) { border-left: 3px solid #87a5d6; padding-left: .8rem; color: var(--ink); }
+.regression :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+@media (max-width: 500px) {
+  .regression .reg-controls { grid-template-columns: minmax(0, 1fr); }
+  .regression :is(input,select,textarea) { font-size: 16px; }
+}

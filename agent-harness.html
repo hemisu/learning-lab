@@ -148,6 +148,31 @@
   <p>留意“观察证据缺失”这个反例：网页实验会让证据列表为空，从而在最后独立核验阶段被拦下；Python 运行器则会在更早的“观察接纳”阶段就因格式或版本号不符直接拒收。无论哪种实现，都绝不允许在缺少有效证据时宣布成功。</p>
 </section>
 
+<section class="article-section" id="correction">
+  <h2>03 续 · 同一条轨迹，分清五项职责</h2>
+  <p>六步描述一次请求的先后顺序。下面五项职责回答谁应该发现或修正错误。一项职责可以跨几步，例如预算约束既要在执行前检查，也要在纠正失败时继续生效。</p>
+  <div class="table-scroll" tabindex="0" role="region" aria-label="运行框架的五项职责与六步循环">
+    <table><thead><tr><th>职责</th><th>对应步骤</th><th>书店里的检查点</th></tr></thead>
+    <tbody>
+      <tr><td>上下文管理</td><td>1、5</td><td>只有接纳过的目录观察，才能成为下一轮依据。</td></tr>
+      <tr><td>工具接口</td><td>2、3、4、5</td><td>提议中的 query 和实际运行的查询，参数和返回结构能否对应？</td></tr>
+      <tr><td>约束</td><td>3、4</td><td>禁止删除，执行前核对权限和余量，扣减总预算。</td></tr>
+      <tr><td>验证</td><td>5、6</td><td>接纳观察后再查结果，D 超价和证据缺失都不能通过。</td></tr>
+      <tr><td>纠正</td><td>失败后决定是否回到 1</td><td>能用现有证据重建就免去重查；缺证据时受原预算限制；越权直接停止。</td></tr>
+    </tbody></table>
+  </div>
+  <div class="lab" id="correctionLab">
+    <div class="lab-head"><h3>同一故障，比较立即停止与有限纠正</h3><p>共用<a href="#loop-lab">上方故障和工具预算</a>。下方独立重跑两条路径，不改变单步进度。</p></div>
+    <div class="cards">
+      <div class="card"><h3>首次失败就停</h3><p id="correction-before" aria-live="polite"></p></div>
+      <div class="card"><h3>最多一次纠正</h3><p id="correction-after" aria-live="polite"></p></div>
+    </div>
+    <p>选“观察证据缺失”，把预算从 1 改成 2。再改为“最终集合混入超价商品 D”，用 1 次预算试试。这次为什么不用第二次查询？</p>
+  </div>
+  <p>扩展策略只对只读查询做一次重试，预设第二次恢复正常。已有证据时只重建结果并复核。这里仅按工具调用计费，零次追加查询仍可能有模型推理成本。写操作超时要先查回执，下一章会单独演练。</p>
+  <p class="small muted">延伸阅读 · 李博杰《深入理解 AI Agent：设计原理与工程实践》v2.0，§1.2.6。</p>
+</section>
+
 <section class="article-section" id="state">
   <h2>04 · 上下文只是视图，检查点才是恢复依据</h2>
   <p>在 Agent 工程里，如果把所有状态都笼统地叫做“记忆”，很快就会把数据所有权搞乱。实际上，至少有四样东西必须分清楚：<strong>任务状态与检查点（checkpoint）</strong>属于运行框架，记录当前走到哪一步、还剩多少预算、有哪些操作尚未确认；<strong>消息上下文（context）</strong>只是发给模型的一次性视图，由任务说明与已接纳观察临时拼出来；<strong>长期记忆</strong>用于跨任务复用经验（本章最小样板暂未引入）；而<strong>业务数据库</strong>属于外部工具服务，记录真正生效的业务事实。</p>
@@ -215,6 +240,12 @@ python3 -m unittest discover -s labs/agent_harness -p 'test_*.py' -v</pre>
       <details><summary>推理与答案</summary><p>真实大模型可能采用多种同样合法且正确的调用路径。把“是否按某条死规则出牌”当成通用验收标准，会误判大量合理的模型路线；接口合法性与最终业务正确性应该各自独立检验。</p></details>
     </form>
   </div>
+  <form class="quiz choice-exercise" id="ah-correct" data-answer="rebuild" data-explanation="A、B、C 已有查验证据，超价的 D 只在最终草稿里出现。可用现有证据重建并独立复核，工具调用仍为 1 次。">
+    <h3>4 · 查询预算已用完，证据完整但草稿混入 D，还能怎样纠正？</h3>
+    <label><input type="radio" name="ah-correct" value="rebuild">根据已接纳证据重建并复核。</label>
+    <label><input type="radio" name="ah-correct" value="reset">把预算归零重新计算，重复查询。</label>
+    <button class="btn" type="submit">核对</button><p class="feedback" aria-live="polite"></p>
+  </form>
   <h3>延伸设计题</h3>
   <p>假设要给这个运行框架新增一个只读查询工具 <code>receipt(key)</code>，用来按操作键查询历史回执。请你设计它的白名单条目、参数校验范围、观察数据结构、预算扣减方式以及终止条件，并回答：如果某份资料文本里写着另一个任务的 <code>key</code>，模型能否凭这段文字去查询别人的回执？</p>
   <details>
@@ -236,10 +267,11 @@ python3 -m unittest discover -s labs/agent_harness -p 'test_*.py' -v</pre>
 <nav class="chapter-pagination" id="chapterPagination" aria-label="章节切换"></nav>
 </main>
 </div>
-<script src="assets/curriculum.js?v=eb285c46b002"></script>
+<script src="assets/curriculum.js?v=57f23ba874d5"></script>
 <script src="assets/lesson.js?v=eabfb5db6d07"></script>
 <script src="assets/agent-harness-core.js"></script>
 <script src="assets/agent-harness-labs.js"></script>
+<script src="assets/agent-correction.js?v=f7ec7fbec688"></script>
 <script src="assets/study.js?v=b97545e78f81"></script>
 </body>
 </html>

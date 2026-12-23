@@ -1,5 +1,14 @@
 # 实现与验收进度
 
+## 2026-12-23 · Agent 编排、护栏与持续改进
+
+参考李博杰《深入理解 AI Agent：设计原理与工程实践》v2.0，新建 [G.19 异步事件](async-agent-events.html)、[G.20 Coding Agent](coding-agent.html)、[G.21 持续学习与进化](agent-improvement.html)，扩充 11 个既有 G 篇章节及 E.17、P.03。全站 161 个单元，G 篇有 21 个编号章节和一篇 ReAct 精读。详见[专题入口](README.md#agent-工程专题)。
+
+- [编排实验](agent-workflows.html#orchestration-lab)与[护栏实验](agent-tool-boundaries.html#guardrails)已接入首页和导学自测。对照七种编排、十个合成授权案例，并在真实浏览器中核验依赖、同源证据、误拒、人工确认与数据权限。
+- [P.03 第二阶段](recommender-assistant-project.html#assistant-improvement)比较 12 道开发题和 6 道新题。核对两轮已有模型记录，每轮 45 次调用中有 24 次唯一选项。[E.17 选修实验](generative-rlvr.html#agentic-rl)用独立数值差分核对两参数策略梯度，未重新训练或调用语言模型。
+- 683 项 Node 测试和 59 项配套 Python 测试通过。165 个 HTML 页面的本地引用、锚点和资源版本检查通过。Chrome 159 下核对全部 161 个单元的 320、390、768、1280、1920、2560 像素布局，默认和展开详情共 1,932 次，另核对 1,113 道通用练习的提交反馈。对 16 个新增或扩充的教学页面补了专项交互检查。
+- 首页和离线副本的桌面、窄屏导航检查通过。核对最终 HTML 和引用脚本、样式的内容摘要，避免用旧快照验收。以上使用合成任务与已有记录，手机布局由浏览器模拟。
+
 ## 2026-12-19 · 选课、续读和课堂实验
 
 [首页](index.html)可直接拖动斜率，把当前直线带入 [A.01](linear-regression.html#slope-lab)。路线入口根据已有基础和上次阅读位置更新。章节目录随阅读位置滚动，章末可标记已读。按 `⌘ K` 或 `Ctrl K` 可随时查课程和术语。126 张延迟加载的插图按原图比例预留空间，避免插图出现时把小节标题推到屏幕下方。

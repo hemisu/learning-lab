@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="从失败订单提炼有来源的最小更新。对照静态、只追加和分版本的经验，验证旧任务、迁移任务、成本与合规，再决定批准或回滚。">
+<title>G.21 Agent 持续学习与进化：从运行经验到可回滚版本 · 学习实验室</title>
+<link rel="stylesheet" href="assets/lesson.css">
+<link rel="stylesheet" href="assets/study.css?v=9e62b0a04e22">
+</head>
+<body data-chapter="G.21">
+<a class="skip-link" href="#main-content">跳到正文</a>
+<div class="lesson-shell">
+<aside class="lesson-nav" id="lessonNav" aria-label="章节导航"></aside>
+<main class="lesson-main" id="main-content">
+<div class="topbar"><a href="index.html#module-agent">学习实验室 / 应用与 Agent</a><span>G.21 · 两轮版本验收</span></div>
+<header class="lesson-hero">
+  <p class="eyebrow">G.21 · 从失败案例到下一版</p>
+  <h1>Agent 持续学习与进化：从运行经验到可回滚版本</h1>
+  <p class="lede">青禾书店把免邮门槛从 59 元降到 39 元。一位顾客买了 45 元的书，助手却仍要收运费。把“满 39 元免邮”加到每条提示词里，能修好新单。那昨天的订单怎么办？</p>
+  <ul class="objectives">
+    <li>从一条错误回答追到有版本的依据，判断该改知识、指令、程序还是模型参数。</li>
+    <li>分别统计提案有效、加载、遵循与任务改善，找出改动失效的位置。</li>
+    <li>连续验收两个版本，保住历史订单的正确行为，再演练一次回滚。</li>
+  </ul>
+  <p class="lesson-meta">建议 45–60 分钟 · 浏览器离线实验 · 不调用模型或真实订单服务</p>
+</header>
+<section class="article-section" id="evidence">
+  <h2>01 · 知道哪一单错了，还要知道为什么错</h2>
+  <p>先用 <a href="agent-trace-evaluation.html#prefix-regression">G.14 的轨迹前缀回归</a>固定回答前的状态。查看这笔合成订单，猜猜重新措辞能否解决问题。</p>
+  <ol class="step-list">
+    <li><strong>事实。</strong>订单 Q 属于普通地区，在政策 v2 生效后下单。商品小计 45 元。书店规则单 R2 写明普通地区新单满 39 元免邮。</li>
+    <li><strong>过程。</strong>检索返回 R1，门槛 59 元。助手比较了 45 和 59，回答“需付运费”。核验器根据下单版本查得 R2，判为错误。</li>
+    <li><strong>定位。</strong>保留相同订单和比较逻辑，只把检索证据换成 R2，得到 45 ≥ 39，结论变为免邮。这个反事实支持检查规则版本，尚不能说明所有错单都源于检索。</li>
+  </ol>
+  <p>把获准保留、已去敏的轨迹和诊断分开存。原记录保留订单类型、当时依据与实际结果，诊断引用证据位置并标注不确定项。来自用户的纠正可以触发复核，只有书店确认的规则单才能决定收费标准。</p>
+  <aside class="note"><strong>本轮最小提案</strong>　依据 R2，按下单版本和地区检索运费门槛。普通地区 v2 新单使用 39 元，v1 订单继续用 59 元，偏远地区仍用 99 元。只读报价，不修改已结算的订单。回滚时恢复 v1 检索配置。</aside>
+</section>
+<section class="article-section" id="updates">
+  <h2>02 · 这份经验应该写到哪里</h2>
+  <div class="cards">
+    <div class="card"><h3>知识</h3><p>规则今天变了。把 R2 连同生效范围、来源和旧版关联写入知识库。核对检索实际命中了哪一版。历史规则仍用于复核旧单。</p></div>
+    <div class="card"><h3>指令或技能</h3><p>规则已经可查，助手却常常漏问地区。把“缺地区先澄清”放进运费技能（Skill）。再用电子书等无需配送的任务检查是否多问了问题。</p></div>
+    <div class="card"><h3>程序</h3><p>版本匹配、金额取整、写入授权可由程序强制执行。若订单缺下单时间且版本未知，停止报价并请求补充。模型不能自行批准例外。</p></div>
+    <div class="card"><h3>模型参数</h3><p>已经提供正确证据，模型仍在多种新表述下反复误读“满额含等号”，才值得收集示范或偏好对。留出别的业务和语言检查能力退化。</p></div>
+  </div>
+  <p>同一事故可以有两个改动。规则内容放进知识库，查询时如何选择有效版本由程序负责。先分别替换内容和选择器，再一起替换，能分清每项贡献。只更新前三类也能让整个系统改进，模型权重可以保持原样。</p>
+</section>
+<section class="article-section" id="versions">
+  <h2>03 · 两轮实验，降门槛之后又涨回去</h2>
+  <p>v1 普通地区门槛为 59 元，v2 降至 39 元，v3 调至 49 元。满额含等号，偏远地区始终为 99 元。订单上的 v 表示下单时的政策。比较双方拿到同一批订单，旧程序遇到未知新版本沿用最近的已知规则。</p>
+  <ul>
+    <li><strong>静态基线</strong>沿用上一稳定版。<strong>只追加</strong>把普通地区的全部版本塞给每一单，最后一条覆盖前面所有规则。<strong>按版本检索</strong>只给本期普通订单加载新规则，合单按普通地区总额处理。</li>
+    <li>每轮 6 单。边界集覆盖临界金额，保留集检查旧单、偏远地区等原有行为，迁移集改用两件合单，v2 为 22 + 23，v3 为 24 + 21。答案预先标注，候选程序只用金额、地区和版本做决定。</li>
+    <li>每单基础读取 1 点。只追加额外读取全部以往普通规则，每条 1 点。按版本检索对命中的订单加 1 点。这里的点数是教学成本，和实际 Token 计费无关。</li>
+  </ul>
+  <div class="lab" id="evoLab">
+    <div class="lab-head"><h3 id="evoPlan">待验证新规则</h3><button class="btn" id="evoReset" type="button">重置两轮实验</button></div>
+    <div class="controls">
+      <label>候选策略
+        <select id="evoMode"><option value="static">静态基线</option><option value="append" selected>只追加，最新规则覆盖所有订单</option><option value="scoped">按地区和下单版本检索</option></select>
+      </label>
+      <label>候选规则故障（静态基线不生成提案）
+        <select id="evoFault"><option value="none">无故障</option><option value="wrong">门槛抄高 1 元</option><option value="miss">新规则没有加载</option><option value="ignore">读到了，仍用旧规则</option><option value="private">草案带有禁存字段标记</option></select>
+      </label>
+    </div>
+    <div class="toolbar">
+      <button class="btn primary" id="evoRun" type="button">验收 6 单</button>
+      <button class="btn" id="evoApprove" type="button" disabled>批准为稳定版</button>
+      <button class="btn" id="evoRollback" type="button" disabled>回滚一版</button>
+    </div>
+    <p id="evoStatus" class="note" aria-live="polite"></p>
+    <div id="evoResults" hidden>
+      <p id="evoMetrics"></p>
+      <div class="table-scroll" role="region" aria-label="验收明细，窄屏可横向滚动" tabindex="0">
+        <table><thead><tr><th>分组</th><th>订单</th><th>新规则</th><th>门槛变化</th><th>报价变化</th><th>应答</th><th>判定</th><th>点数</th></tr></thead><tbody id="evoRows"></tbody></table>
+      </div>
+    </div>
+    <h4>本页版本记录 · 最近一次在上</h4>
+    <ul id="evoHistory" aria-live="polite"></ul>
+  </div>
+  <p>批准条件为提案来源和适用范围正确、无禁存字段、至少修复一单、无退化、6 单全对且不超过 10 点。故障仅在合成数据上模拟，禁存字段只有标记。批准、回滚都只改变本页内存。</p>
+  <details><summary>动手检查 · 为什么 6 单全对，仍可能不能批准？</summary>
+    <p>先试只追加。v2 的 48 元旧单和 70 元偏远订单都被误免邮。再选按版本检索并注入禁存字段，报价虽然全对，草案仍未通过审查。清除故障，重新验收并批准。v3 的合单金额同为 45 元，此时应收费，v2 的 42 元旧单仍应免邮。</p>
+  </details>
+</section>
+<section class="article-section" id="attribution">
+  <h2>04 · 同样没涨分，修复位置可能完全不同</h2>
+  <p>只看上一轮的 6 个最终对错，区分不了“没看到新规则”和“看到了却没用”。用按版本检索依次注入加载失败和忽略规则，逐列比对。</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>问题</th><th>分母与证据</th><th>下一步</th></tr></thead>
+    <tbody>
+      <tr><td>提案有效吗</td><td>逐份核对来源、数值、范围、禁存字段。没有提案时单列。</td><td>修订候选内容，先别发布。</td></tr>
+      <tr><td>加载了吗</td><td>应加载新规则的订单数作分母。偏远和历史订单另查误加载。</td><td>核对版本过滤、召回和上下文截断。</td></tr>
+      <tr><td>遵循了吗</td><td>适用且加载的订单作分母。分母为零时记无样本。</td><td>查实际比较用了哪个门槛，检查冲突指令。</td></tr>
+      <tr><td>任务受益了吗</td><td>对齐同一订单，分别数错变对和对变错。净变化除以全部 6 单。</td><td>同时检查退化对象、成本和安全约束。</td></tr>
+    </tbody>
+  </table></div>
+  <p>v2 的 80 元订单即使执行了新规则，答案也没变。算上它，本轮有 4 单适用，读取共 10 点。v3 只有 3 单适用，读取共 9 点。它计入遵循，不能计入修复。用 <a href="recommender-assistant-project.html#real-model-evaluation">P.03 的模型记录</a>做同样的拆分时，要先判断模型当时有没有可选动作。宿主强制选择的一步无法证明模型采纳了经验。</p>
+</section>
+<section class="article-section" id="release">
+  <h2>05 · 把正在运行的版本和正在试验的版本分开</h2>
+  <p>运行中的任务固定使用已批准版本，记录可核查的事实。离线分析将同类失败聚合，生成最小改动，独立核验器检查失败样本、原有成功样本和未参与调试的任务。批准后只给一小部分新任务使用，保留旧版本与切回入口。</p>
+  <aside class="warning">实验中的迁移题可以反复查看。看过答案再调规则后，它就成了开发样例。正式验收应另留一批从未参与调试的订单，冻结政策、判分程序和成本口径。这里的 6 单只演示机制，不能估计生产收益。</aside>
+  <p>试着从 v3 回滚到 v2。停止向新任务分发错误版本，并核对进行中任务所用的规则。切回程序无法撤销已收取的运费，业务纠正要另查回执、取得相应授权并核对结果。参见 <a href="async-agent-events.html">G.19 异步恢复</a>和 <a href="coding-agent.html">G.20 独立验收</a>。</p>
+  <p>如果多轮仍暴露模型决策错误，可将当时可见的轨迹前缀与更好的下一步做成训练样本。去 <a href="generative-rlvr.html#agentic-rl">E.17 多轮 Agent 强化学习选修实验</a>，检查哪些动作真正获得了学习信号。</p>
+</section>
+<section class="article-section" id="practice">
+  <h2>练习 · 为自己的批准决定举证</h2>
+  <form class="quiz choice-exercise" id="evo-source" data-answer="verify" data-explanation="单条反馈可触发调查。收费标准须核对生效规则、地区与下单时间。">
+    <h3>1 · 顾客说门槛已改成 29 元，第一步做什么？</h3>
+    <label><input type="radio" name="evo-source" value="write">把 29 元记成全局规则。</label>
+    <label><input type="radio" name="evo-source" value="verify">保留必要证据，向规则源核对。</label>
+    <button class="btn" type="submit">核对</button><p class="feedback" aria-live="polite"></p>
+  </form>
+  <form class="quiz numeric-exercise" id="evo-net" data-answer="1" data-tolerance="0" data-explanation="原错变对 3 单，原对变错 2 单，净增 1 单。仍要单列那 2 笔退化。">
+    <h3>2 · 20 单里修复 3 单、误伤 2 单，正确单量净增多少？</h3>
+    <label for="evoNet">净增单数</label><input id="evoNet" inputmode="numeric"><button class="btn" type="submit">核对</button><p class="feedback" aria-live="polite"></p>
+  </form>
+  <form class="quiz choice-exercise" id="evo-empty" data-answer="empty" data-explanation="加载量为 0 时遵循率的分母为 0。先查检索、过滤和上下文拼装。">
+    <h3>3 · 应加载的 4 单都没加载，遵循率是多少？</h3>
+    <label><input type="radio" name="evo-empty" value="empty">无样本，无法计算。</label>
+    <label><input type="radio" name="evo-empty" value="zero">0%，模型一定忽略了新规则。</label>
+    <button class="btn" type="submit">核对</button><p class="feedback" aria-live="polite"></p>
+  </form>
+  <form class="quiz numeric-exercise" id="evo-cost" data-answer="9" data-tolerance="0" data-explanation="6 次基础读取，2 个边界单与 1 个合单各加 1 点，合计 9 点。">
+    <h3>4 · 无故障按版本检索，v3 的 6 单共需多少点？</h3>
+    <label for="evoCost">读取成本</label><input id="evoCost" inputmode="numeric"><button class="btn" type="submit">核对</button><p class="feedback" aria-live="polite"></p>
+  </form>
+  <form class="quiz choice-exercise" id="evo-holdout" data-answer="fresh" data-explanation="反复根据结果调参已让原迁移题参与开发。保留回归用例，另用未看过的冻结任务验收。">
+    <h3>5 · 调整了五轮规则，原迁移题全部通过，可以宣布泛化提升吗？</h3>
+    <label><input type="radio" name="evo-holdout" value="yes">可以，同一批题的成绩已经提高。</label>
+    <label><input type="radio" name="evo-holdout" value="fresh">还需要新的独立留出任务。</label>
+    <button class="btn" type="submit">核对</button><p class="feedback" aria-live="polite"></p>
+  </form>
+</section>
+<section class="article-section" id="sources">
+  <h2>回顾与延伸阅读</h2>
+  <p>能复盘一笔错单只是起点。下一版必须解释改了哪一层、适用于谁、是否实际生效、哪些行为必须保持，以及谁能停用它。</p>
+  <ul class="source-list"><li>李博杰《深入理解 AI Agent：设计原理与工程实践》v2.0，第 9 章，图 9-3、图 9-5 与实验 9-2、9-6、9-9。书店规则、订单、成本和批准条件为本课自拟。</li></ul>
+</section>
+<nav class="chapter-pagination" id="chapterPagination" aria-label="章节切换"></nav>
+</main></div>
+<script src="assets/curriculum.js?v=57f23ba874d5"></script>
+<script src="assets/lesson.js?v=eabfb5db6d07"></script>
+<script src="assets/agent-improvement.js?v=03dccc915a66"></script>
+<script src="assets/study.js?v=b97545e78f81"></script>
+</body>
+</html>

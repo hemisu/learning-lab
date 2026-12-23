@@ -45,6 +45,8 @@ const lessons = Object.values(status).filter(item => item.status === 'ready');
     await change('#demoSlope','1.27');
     assert.equal(await text('#demoLoss'),'0.0022');
     await page.click('#demoContinue');
+    // The input exists with its HTML default before the lesson applies the URL parameters.
+    await page.waitForLoadState('load');
     assert.equal(await page.inputValue('#manualW'),'1.27');
     assert.equal(await page.inputValue('#manualB'),'0.7');
     assert.match(await text('#slopeChange'),/0\.0022/);
@@ -57,6 +59,8 @@ const lessons = Object.values(status).filter(item => item.status === 'ready');
     await enter(false);
     await page.click('#primaryStart');
     await page.waitForSelector('body[data-chapter="G.01"]');
+    // Wait for the lesson navigation and styles, before decoding the lazy figure.
+    await page.waitForLoadState('load');
     const labTop=await page.evaluate(async () => {
       const section=document.getElementById('laboratory');
       section.scrollIntoView({behavior:'instant'});

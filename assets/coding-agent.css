@@ -1,0 +1,65 @@
+.ca-map {
+  margin: 24px 0;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 14px;
+}
+.ca-lane {
+  display: grid;
+  grid-template-columns: 1fr 2fr 2fr;
+  gap: 34px;
+  align-items: stretch;
+  text-align: center;
+  margin-bottom: 12px;
+}
+.ca-lane > * {
+  display: grid;
+  align-content: center;
+  position: relative;
+  background: var(--paper);
+  padding: 10px;
+  border-radius: 7px;
+  overflow-wrap: anywhere;
+}
+.ca-lane span::before {
+  content: '→';
+  position: absolute;
+  left: -34px;
+  width: 34px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 19px;
+  color: var(--muted);
+}
+.ca-lane small {font-size: 13px}
+.ca-shop {background: var(--blue-soft); color: #2b5098}
+.ca-bulk {background: var(--teal-soft); color: #176f60}
+.ca-guard {background: #fff5e9; color: #81512b}
+.ca-map figcaption {font-size: 13px; color: #52677f}
+#caLab {overflow-wrap: anywhere}
+#caLab pre {white-space: pre-wrap; padding: 12px; margin: 8px 0}
+#caLab details pre {margin: 12px}
+#caLab h4 {margin: 0 0 8px}
+#caLab .controls, #caSearch, #caSearch label {min-width: 0}
+#caSearch label {margin-bottom: 10px}
+#caCount {margin-left: 8px}
+#caFiles {margin-bottom: 20px}
+#caPath {padding: 4px; font: 13px/1.6 var(--mono)}
+#caPath option {padding: 7px 4px}
+#caDraft {display: block; width: 100%; font: 15px/1.5 var(--mono); margin-top: 6px}
+#caStatus {background: var(--blue-soft); padding: 10px 14px; font-size: 14px; border-radius: 6px}
+#caLab .toolbar a {font-size: 14px}
+body[data-chapter="G.20"] .quiz fieldset {min-width: 0; border: 0; padding: 0; margin: 0 0 6px}
+body[data-chapter="G.20"] .quiz legend {font-weight: 600; padding: 0}
+@media (max-width: 600px) {
+  .ca-map {padding: 12px}
+  .ca-lane {grid-template-columns: 1fr; gap: 24px; margin-bottom: 18px}
+  .ca-lane > * {padding: 6px}
+  .ca-lane span::before {content: '↓'; top: -12px; left: 50%; transform: translate(-50%, -50%)}
+  #caLab pre {padding: 9px; font-size: 12px}
+  #caLab details pre {margin: 8px}
+  #caLab input, #caLab select {font-size: 16px}
+  #caLab .btn {min-height: 44px}
+}

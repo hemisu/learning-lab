@@ -607,6 +607,18 @@
     "href": "context-engineering-protocols.html",
     "status": "ready"
   },
+  "G.19": {
+    "href": "async-agent-events.html",
+    "status": "ready"
+  },
+  "G.20": {
+    "href": "coding-agent.html",
+    "status": "ready"
+  },
+  "G.21": {
+    "href": "agent-improvement.html",
+    "status": "ready"
+  },
   "I.13": {
     "href": "modern-serving-systems.html",
     "status": "ready"

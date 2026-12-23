@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="调换青禾书店预留事件的顺序，逐步核对预算更新、执行中止、业务提交、回查与晚回执。">
+  <title>G.19 异步 Agent：事件驱动、打断与恢复 · 学习实验室</title>
+  <link rel="stylesheet" href="assets/lesson.css">
+  <link rel="stylesheet" href="assets/async-agent-events.css?v=7e88c20eebc5">
+  <link rel="stylesheet" href="assets/study.css?v=9e62b0a04e22">
+</head>
+<body data-chapter="G.19">
+<a class="skip-link" href="#main-content">跳到正文</a>
+<div class="lesson-shell">
+  <aside class="lesson-nav" id="lessonNav" aria-label="章节导航"></aside>
+  <main class="lesson-main" id="main-content">
+    <div class="topbar">
+      <a href="index.html#module-agent">学习实验室 / 应用与 Agent</a>
+      <span>G.19 · 异步 Agent</span>
+    </div>
+    <header class="lesson-hero">
+      <p class="eyebrow">G.19 · ASYNCHRONOUS AGENTS</p>
+      <h1>异步 Agent：事件驱动、打断与恢复</h1>
+      <p class="lede">“先别订了。”这句话到达时，青禾书店的预留按钮已经按下，屏幕还在转圈。助手可以马上答复“收到”，但它凭什么说“没有预留”？试着把这条消息往前挪一步，看看答案在哪里改变。</p>
+      <ul class="objectives">
+        <li>画出用户要求、执行器和书店记录各自的变化，找出最后一次能拦住提交的时刻。</li>
+        <li>为新消息选择排队、打断或并行处理，解释为什么同一任务的写入要重新核对。</li>
+        <li>在重启后认领晚回执、去掉重复消息，写出一份人工能接手的说明。</li>
+      </ul>
+      <div class="lesson-meta"><span>建议 40–55 分钟</span><span>12 个可调序事件</span><span>6 道练习</span></div>
+      <p class="small muted">概念先修建议依次读 <a href="durable-agent-execution.html">G.12 持久执行与恢复</a>、<a href="mcp-agent-protocols.html">G.15 MCP 与 A2A</a> 和 <a href="long-running-agents.html">G.16 长期任务交接</a>。可直接跳到<a href="#lab">时间线实验</a>。</p>
+    </header>
+
+    <section class="article-section" id="intuition">
+      <h2>01 · 取消消息赶上了哪一步？</h2>
+      <p>用户允许助手预留两本《纸上花园》，总价不超过 45 元。助手发出询价，书店还没回，用户把上限改成了 37 元。若程序一直等报价返回才读下一条消息，就可能拿着过期预算继续操作。</p>
+      <p><strong>异步</strong>意味着等待工具时，系统仍能接收别的输入。把“改预算”“报价到达”“执行器确认停止”分别记成事件，每次根据当前状态和一个事件决定下一步，就是这里的<strong>事件驱动</strong>。即使只有一个程序轮流处理事件，也会遇到先后顺序问题。</p>
+      <figure class="ae-figure">
+        <div class="ae-track">
+          <strong>甲 · 取消先到</strong>
+          <span>报价可用</span><span class="ae-stop">收到取消</span><span>提交被拦住</span><b>预留 0 笔</b>
+        </div>
+        <div class="ae-track">
+          <strong>乙 · 提交先到</strong>
+          <span>报价可用</span><span class="ae-send">书店接受提交</span><span class="ae-stop">收到取消</span><b>回查确认 1 笔</b>
+        </div>
+        <figcaption>图 1　同样的两条消息，顺序相反。乙中书店已接受请求，回执仍在路上。两条路径都能停止后续动作，只有甲拦住了这次预留。</figcaption>
+      </figure>
+      <p>这里的先后按系统<strong>登记取消</strong>和<strong>放行提交</strong>的顺序判断。用户在手机上按下取消的时刻、消息到达服务器的时刻和执行器读到它的时刻可能各不相同。向用户承诺能否拦截前，先说清你能观察到哪一个时刻。</p>
+    </section>
+
+    <section class="article-section" id="dispatch">
+      <h2>02 · 哪些事能等，哪些事要打断？</h2>
+      <p>假设旧询价还要等 8 秒，用户又发来一句话。先看这句话是否改变当前操作的授权，再决定要不要让旧任务继续。</p>
+      <div class="cards">
+        <article class="card">
+          <h3>排队 · “订完告诉我取书时间”</h3>
+          <p>后一步依赖预留结果。先登记这项要求，等预留核实后再查取书时间。队首长时间没结果时，要说明仍在等什么。</p>
+        </article>
+        <article class="card">
+          <h3>打断 · “最多 37 元”</h3>
+          <p>立即更新上限，让旧报价失效，通知执行器停下。执行器可能要到下一次检查信号时才停。若仍把预算消息排在提交之后，用户就白提醒了。</p>
+        </article>
+        <article class="card">
+          <h3>并行 · “顺便查下营业时间”</h3>
+          <p>单独发起只读查询，给它独立编号，返回时归到对应问题。两项工作可同时等待。若都要抢最后两本库存，仍需由书店统一检查库存再扣减。</p>
+        </article>
+      </div>
+      <p>三种方法可以组合。询价和查营业时间并行，针对同一笔预留的状态更新依次处理，取消到达时立即禁止放行新的写入。<strong>能并行等待，不代表能各自决定提交。</strong></p>
+    </section>
+
+    <section class="article-section" id="state-machine">
+      <h2>03 · 用状态机分开记录意愿、执行和结果</h2>
+      <p>状态机规定每个事件到来时，哪些状态可以改变。若只有一个“已取消”字段，重启后的助手就没法判断还要不要查书店。试着把记录拆成三栏。</p>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="取消前后的状态转移">
+        <table>
+          <thead><tr><th>触发事件</th><th>用户要求</th><th>执行器</th><th>客户端掌握的业务结果</th></tr></thead>
+          <tbody>
+            <tr><td>预算更新已登记</td><td>第 2 版生效</td><td>旧版待中止</td><td>未提交，旧报价失效</td></tr>
+            <tr><td>检查中止信号</td><td>第 2 版</td><td>旧版已停，新版询价</td><td>未提交</td></tr>
+            <tr><td>新报价通过检查，发出预留</td><td>第 2 版</td><td>等待回执</td><td>已提交，尚未确认</td></tr>
+            <tr><td>收到取消，停止等待</td><td>禁止新写入</td><td>待中止</td><td>结果未知，保留原业务键</td></tr>
+            <tr><td>执行器确认中止</td><td>保持取消</td><td>已中止</td><td>仍未知</td></tr>
+            <tr><td>发起只读查询</td><td>保持取消</td><td>预留执行器已停</td><td>回查中</td></tr>
+            <tr><td>原键查到成功记录</td><td>保持取消</td><td>预留执行器已停</td><td>已核实预留，交人处理</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>本章把“已提交”定义为客户端已发出写请求。“结果未知”表示原来的等待已中断，手里缺少最终证据。即使旧执行器停止，独立接收回执的程序仍要工作。若取消时还没发请求，结果就一直是“未提交”，无需回查。</p>
+      <div class="formula">允许提交 = 未取消 且 尚未提交<br>且 执行版本 = 报价版本 = 当前版本<br>且 总价 ≤ 当前预算
+        <small>本例假设用户已明确授权在限额内预留指定两本书，预算更新只替换上限。若只授权询价，即使全部条件满足，也还需要取得预留授权。</small>
+      </div>
+      <p>把检查放到<strong>真正准备发出写请求时</strong>。如果先检查、再排队几十秒、最后无条件发出，取消仍能从中间穿过去。真实系统可以让同一任务的取消登记和写入放行竞争同一条持久记录，按版本做条件更新。放行后到书店确认前仍有不确定区间，需用业务键查证。</p>
+    </section>
+
+    <section class="article-section" id="worked">
+      <h2>04 · 先手算一遍，再交换两个事件</h2>
+      <p>两本书均自提，无运费。旧报价每本 19 元，新版碰到活动价，每本 18 元。两次询价针对同一书号 <code>R01</code>，价格变化来自本例给定的折扣。</p>
+      <ol class="step-list">
+        <li><strong>第 1–2 步</strong>　预算从 45 降至 37 元后，旧报价才到。<code>19 × 2 = 38</code>，超出 1 元。即使新上限改为 40 元，旧报价仍属于第 1 版，不能直接用。</li>
+        <li><strong>第 3–5 步</strong>　旧执行器停下，收到第 2 版报价。<code>18 × 2 = 36</code>，还余 1 元。提交一次，假设书店立即记账，回执延迟。</li>
+        <li><strong>第 6–8 步</strong>　用户取消，执行器确认中止，随后重启。此时书店记录有 1 笔，客户端能确认成功的有 0 笔。两边差的是什么证据？</li>
+        <li><strong>第 9–12 步</strong>　回查得到成功记录，又收到两份编号相同的回执。按业务键数预留，仍是 1 笔。按回执编号数，处理了 1 个，另 1 个是重复投递。</li>
+      </ol>
+      <p>现在只把第 6 步提前一格。如果你推得预留数变成 0，试着指出此时哪条判断先变成了假。执行器还来得及停下吗？</p>
+    </section>
+
+    <section class="article-section" id="lab">
+      <h2>05 · 时间线实验：让取消追上提交</h2>
+      <p>先单步走到第 6 步，对比客户端和书店。再把“用户取消”上移一格，按新顺序重放。用 Tab 找到箭头，按回车或空格移动，也可用鼠标拖到目标行。调序或修改条件会回到起点，按“回到起点”保留当前设置。</p>
+      <div class="lab" id="aeLab">
+        <div class="lab-head">
+          <div><h3>青禾书店 · 预留两本《纸上花园》</h3>
+            <p>任务 T19 · 初始预算 45 元 · 每次只处理一个事件</p></div>
+          <button class="btn" type="button" id="aeRestore">恢复默认实验</button>
+        </div>
+        <div class="controls ae-settings">
+          <label>更新后的总预算
+            <select id="aeBudget"><option value="35">35 元</option><option value="37" selected>37 元</option><option value="40">40 元</option></select>
+          </label>
+          <label>回查响应
+            <select id="aeLookup"><option value="found">返回原记录</option><option value="timeout">超时</option></select>
+          </label>
+          <label>晚回执及其副本
+            <select id="aeReceipt"><option value="match">本任务 T19</option><option value="other">其他任务 T20</option><option value="missing">均未送达</option></select>
+          </label>
+        </div>
+        <div class="ae-work">
+          <div class="ae-board">
+            <div class="toolbar">
+              <button type="button" class="btn" id="aeBack">上一步</button>
+              <button type="button" class="btn primary" id="aeStep">下一步</button>
+              <button type="button" class="btn" id="aeRun">重放到最后</button>
+              <button type="button" class="btn" id="aeReset">回到起点</button>
+            </div>
+            <div id="aePlayer"></div>
+            <div aria-live="polite" aria-atomic="true">
+              <p id="aeLast" class="note"></p>
+              <p id="aeNext" class="small"></p>
+            </div>
+            <dl class="ae-state">
+              <div><dt>用户要求</dt><dd id="aeRequest"></dd></div>
+              <div><dt>预留执行器</dt><dd id="aeWorker"></dd></div>
+              <div><dt>可供检查的报价</dt><dd id="aeQuote"></dd></div>
+              <div><dt>客户端所知</dt><dd id="aePhase"></dd></div>
+            </dl>
+            <p class="small" id="aeRecord"></p>
+            <p class="ae-plan"><strong>接下来怎么办</strong><span id="aePlan"></span></p>
+            <p class="ae-store"><strong>书店记录 · 仅供读者对照</strong><span id="aeWrites"></span></p>
+          </div>
+          <div>
+            <h4>事件顺序</h4>
+            <ol id="aeOrder" aria-label="按处理顺序排列的事件"></ol>
+          </div>
+        </div>
+        <details><summary>展开已走过的步骤和判断依据</summary><ol class="small" id="aeLog"></ol></details>
+        <p class="small muted">A、B 是两次检查中止信号的机会，谁先到就先检查。任意调序可能让响应早于请求，程序会说明为什么忽略它。走到末尾只表示没有更多事件，任务仍可能未决。</p>
+      </div>
+      <aside class="warning"><strong>模拟范围</strong>　本页在内存里按所选顺序重新计算。放行的提交假定立即在书店成功，回查和回执只改变客户端掌握的证据。重启用序列化记录重建状态，刷新页面不保留实验。这里没有真实下单、磁盘持久化、网络并发或模型调用，播放步速也不代表实际延迟。</aside>
+      <h3>再做三组对照</h3>
+      <ul>
+        <li>恢复默认实验，将预算改为 35 元。即使把取消移到最后，也没有提交。回到第 5 步，核对拦截理由。</li>
+        <li>恢复默认实验，把回查设为超时，晚回执改为 T20。书店有记录，为什么仍要交人工？改回 T19，看看哪一步补齐了证据。</li>
+        <li>把重启拖到两份回执之间。比较重启前后的已处理回执编号，检查第二份回执能不能再增加一笔预留。</li>
+      </ul>
+    </section>
+
+    <section class="article-section" id="recovery">
+      <h2>06 · 重启后，这份回执该交给谁？</h2>
+      <p>想象窗口已经切到另一位顾客，系统突然收到“预留成功”。按当前打开的聊天窗口分配消息，就会把上一个人的结果告诉下一个人。需要把三个问题分开回答。</p>
+      <ul>
+        <li><strong>哪项任务？</strong>用 <code>task_id = T19</code> 找到原任务，在正确的用户和权限范围内处理。另一个任务 T20 的消息不能填进 T19。</li>
+        <li><strong>哪次业务操作？</strong>预留前记录业务键 <code>T19-R01-2</code> 和当时的书号、数量、价格、版本。迟到的成功回执要对照当时提交的操作。即使预算后来变了，旧操作的事实仍要保留。</li>
+        <li><strong>这条消息见过吗？</strong>同一来源、同一任务的回执 <code>E8</code> 重复送达，只处理一次。若同一个编号带着矛盾内容，先隔离核对。两条不同编号的证据也可能指向同一笔预留。</li>
+      </ul>
+      <p>在真实实现里，把处理过的事件编号和任务状态变更放在同一事务里保存。否则可能已经标记“读过”，却没来得及写下“成功”。重启时先读回取消标记、版本、原操作和证据。对可能已发出的操作先回查，旧报价按当前版本筛选。页面只模拟相同内容的重复投递，不验证真实身份或消息签名。</p>
+      <h3>回查仍无结果，怎样交接？</h3>
+      <p>本实验把自动回查上限定为一次，便于观察超时分支。实际次数要结合查询成本和业务时限决定。达到上限，或确认预留已经生效但用户要求取消时，让人工接手。写清谁负责下一步，以及什么证据才算查完。</p>
+      <aside class="note"><strong>交给书店值班员的示例</strong>　任务 T19，原键 T19-R01-2。第 2 版提交《纸上花园》两本，共 36 元。提交后收到取消，已停止新写。一次回查超时，未收到匹配回执。请按原键查预留记录，反馈最终状态和记录编号。若已生效，请核对撤销权限和用户意愿，暂不补单或释放库存。</aside>
+      <p>若接管后晚回执到了，把证据补给同一位接手人。向用户可说“已核实两本书预留成功，正在确认能否撤销”。撤销会再次改变库存，需要独立的权限、业务记录和结果核验。</p>
+    </section>
+
+    <section class="article-section" id="practice">
+      <h2>07 · 练习：能说到哪一步？</h2>
+      <form class="quiz numeric-exercise" id="ae-q1" data-answer="1" data-tolerance="0" data-explanation="两本共 18 × 2 = 36 元，36 − 35 = 1 元。超出上限时提交应被拦住。">
+        <h3>1 · 换个上限</h3>
+        <label for="ae-excess">预算改为 35 元，新报价每本 18 元，两本自提。总价超出预算多少元？</label>
+        <input id="ae-excess" type="text" inputmode="numeric">
+        <button type="submit" class="btn primary">检查答案</button>
+        <p class="feedback" aria-live="polite"></p>
+      </form>
+      <form class="quiz choice-exercise" id="ae-q2" data-answer="b" data-explanation="版本已经变更，即使 38 元低于 40 元，也需等待当前版本的有效报价。">
+        <h3>2 · 价格合适就能用吗？</h3>
+        <p>预算从 45 元调到 40 元，随后收到第 1 版的 38 元报价。按本章规则怎么办？</p>
+        <label><input type="radio" name="ae-q2" value="a" data-feedback="价格检查通过了，再看报价属于哪一版。">直接提交，因为还剩 2 元。</label>
+        <label><input type="radio" name="ae-q2" value="b">丢弃过期报价，等第 2 版询价结果。</label>
+        <label><input type="radio" name="ae-q2" value="c" data-feedback="报价只能提供价格，不能重写用户授权。">恢复 45 元上限以配合报价。</label>
+        <button type="submit" class="btn primary">检查答案</button>
+        <p class="feedback" aria-live="polite"></p>
+      </form>
+      <form class="quiz numeric-exercise" id="ae-q3" data-answer="0" data-tolerance="0" data-explanation="第 5 步先登记取消。第 6 步尝试提交时，禁止新写的条件已生效，无需等第 7 步的中止确认。">
+        <h3>3 · 交换相邻事件</h3>
+        <label for="ae-count">默认顺序只交换第 5、6 步，第 7 步才检查中止信号。书店最终收到几次预留写请求？</label>
+        <input id="ae-count" type="text" inputmode="numeric">
+        <button type="submit" class="btn primary">检查答案</button>
+        <p class="feedback" aria-live="polite"></p>
+      </form>
+      <form class="quiz choice-exercise" id="ae-q4" data-answer="c" data-explanation="提交已经发出，执行器中止只能证明本地停止。按原业务键回查才能补充业务证据。">
+        <h3>4 · 回复用户</h3>
+        <p>先发出预留，再收到取消，执行器已确认中止。还没收到任何业务回执。此时可以说哪一句？</p>
+        <label><input type="radio" name="ae-q4" value="a" data-feedback="中止执行器没有释放书店库存。">预留已经撤销。</label>
+        <label><input type="radio" name="ae-q4" value="b" data-feedback="等待中断不能证明提交失败，换键可能重复预留。">刚才失败了，我会换个编号再试。</label>
+        <label><input type="radio" name="ae-q4" value="c">已停止后续预留，正在核对之前的提交是否生效。</label>
+        <button type="submit" class="btn primary">检查答案</button>
+        <p class="feedback" aria-live="polite"></p>
+      </form>
+      <form class="quiz choice-exercise" id="ae-q5" data-answer="a" data-explanation="先按任务和原操作认领，再按已保存的事件编号去重。T20 的消息不能证明 T19 的结果。">
+        <h3>5 · 重启后收到两条消息</h3>
+        <p>T19 重启前已处理回执 E8。重启后先收到 T20 的成功消息，又收到 T19 原样重投的 E8。如何更新 T19？</p>
+        <label><input type="radio" name="ae-q5" value="a">隔离其他任务的消息，跳过已处理的 E8，保留原结论。</label>
+        <label><input type="radio" name="ae-q5" value="b" data-feedback="新进程应读回去重记录，进程边界不会产生新订单。">只跳过 T20，把重启后的 E8 当新预留。</label>
+        <label><input type="radio" name="ae-q5" value="c" data-feedback="消息到达的早晚不能证明任务归属。">用先到的 T20 成功消息覆盖 T19。</label>
+        <button type="submit" class="btn primary">检查答案</button>
+        <p class="feedback" aria-live="polite"></p>
+      </form>
+      <form class="quiz choice-exercise" id="ae-q6" data-answer="b" data-explanation="停止自动写入，交接原操作、取消和查证情况。迟到的证据仍需归档，撤销另行确认。">
+        <h3>6 · 回查也超时了</h3>
+        <p>用户已取消，提交结果未知，自动查证达到上限。下一步怎样处理？</p>
+        <label><input type="radio" name="ae-q6" value="a" data-feedback="撤销本身要改变库存，还缺少原预留的状态和撤销授权。">直接发一笔反向操作释放库存。</label>
+        <label><input type="radio" name="ae-q6" value="b">保留未知状态，附原键和查证记录交人工，继续接收匹配证据。</label>
+        <label><input type="radio" name="ae-q6" value="c" data-feedback="没有回执不足以断定书店没有预留。">把任务记成未提交并清空原记录。</label>
+        <button type="submit" class="btn primary">检查答案</button>
+        <p class="feedback" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <section class="article-section" id="recap">
+      <h2>08 · 复盘与来源</h2>
+      <p>再看开头那句“先别订了”。先回答收到要求后还允许做什么，再看执行器有没有停，最后查书店到底做了什么。<strong>旧报价可以失效，旧提交的事实必须保留。</strong> 把“预留”换成“发送邮件”，你能找出最后可以拦住发送的时刻，以及发出后还能查到哪些证据吗？</p>
+      <ul class="source-list">
+        <li>李博杰《深入理解 AI Agent：设计原理与工程实践》v2.0，§6.2 图 6-2（书内第 158 页）、§6.2.9（书内第 163 页）。可对照阅读事件驱动和多事件处理。青禾书店的价格、状态划分、调度顺序和查询上限均为本章教学设定。</li>
+        <li>课内延伸可对照 <a href="agent-recovery.html">G.07 预留与重试</a> 的服务端记录和 <a href="durable-agent-execution.html">G.12 持久执行与恢复</a> 的检查点，比较内存模拟与跨进程恢复各自能验证什么。</li>
+      </ul>
+    </section>
+    <nav class="chapter-pagination" id="chapterPagination" aria-label="章节切换"></nav>
+    <footer>学习实验室 · G.19 异步 Agent · 离线事件模拟</footer>
+  </main>
+</div>
+<script src="assets/curriculum.js?v=57f23ba874d5"></script>
+<script src="assets/lesson.js?v=eabfb5db6d07"></script>
+<script src="assets/async-agent-events.js?v=c6d1487ea95a"></script>
+<script src="assets/study.js?v=b97545e78f81"></script>
+</body>
+</html>

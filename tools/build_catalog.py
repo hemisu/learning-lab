@@ -31,7 +31,7 @@ module_meta = [
     ('H','inference','推理、评估与扩展','怎样更快运行，怎样判断有效','理解缓存、成本、可靠性与系统取舍。','缓存回放、量化误差、评估对照'),
     ('I','architecture','LLM 架构与运行系统','把模型、训练和服务画清楚','读懂模型配置、设备状态与请求生命周期。','张量结构图、显存时间线、服务 trace'),
     ('F','llmrec','LLM4Rec 与生成式推荐','推荐系统与语言模型会合','区分路线，在统一基线下比较效果和成本。','语义与行为、物品编码、有效生成'),
-    ('G','agent','LLM 应用与 Agent','从生成回答到执行任务','构建带工具和状态的过程，检验任务结果。','检索证据、单步执行、失败恢复')
+    ('G','agent','LLM 应用与 Agent','从生成回答到执行任务','编排工具与多角色协作，验证安全边界和任务结果。','分层护栏、事件重放、代码验收与回滚')
 ]
 modules=[]
 for code,identifier,title,question,goal,experiment in module_meta:
@@ -206,6 +206,7 @@ agent_steps = route(
     ('从生成到单次报价', 'D.13 D.14 G.01'),
     ('检索、调用工具并检查结果', 'G.02 G.03 G.04 H.01 H.06/extended H.07 G.P1 H.05 G.05 G.06 G.07 G.08'),
     ('从协作到持续执行', 'G.09 G.10 G.11 G.12 G.13 G.14 G.15 G.16 G.17 G.18'),
+    ('处理异步事件、修改代码与持续改进', 'G.19 G.20 G.21'),
     ('选做 · 把推荐助手交给真实任务检验', 'P.01 P.03'),
 )
 systems_steps = route(
@@ -222,7 +223,7 @@ route_meta = [
     dict(key='llmrec', label='LLM4Rec', shortLabel='LLM4Rec 路线', stepsKey='llmrecSteps', panelId='llmrecStart',
          summary='以推荐下一本书为例。学完 F.01–F.03 后，按目标选表示、重排或生成。每个分支都可以单独展开。'),
     dict(key='agent', label='Agent 工程', shortLabel='Agent 路线', stepsKey='agentSteps', panelId='agentStart',
-         summary='从生成文字到调用工具，逐步核对书店报价、工具回执和最终状态。'),
+         summary='从书店报价开始，练习编排、分层护栏和异步恢复，再用代码修改和推荐助手检验改进。'),
     dict(key='systems', label='LLM 系统架构', shortLabel='系统架构路线', stepsKey='systemsSteps', panelId='systemsStart',
          summary='第一次读配置只跟踪序列长度和层数。看懂缓存后再比较模型架构，按需深入显存、分布式训练和服务调度。'),
 ]

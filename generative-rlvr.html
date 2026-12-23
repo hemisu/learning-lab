@@ -317,6 +317,47 @@ python3 labs/rlvr/audit.py --report labs/rlvr/evidence/rollout-log.json --output
       <p>独立日志复算报告保存在 <a href="labs/rlvr/evidence/audit.json">audit.json</a>，跨进程恢复对比保存在 <a href="labs/rlvr/evidence/recovery.json">recovery.json</a>。如果你想接着做改进实验，可以试着把训练题扩展到不同答案（不再全是 5）、加入新的算术组合和负数规则，并提前固定好评估集与预算，再观察留出正确率和零方差组比例的变化。</p>
     </section>
 
+    <section class="article-section" id="agentic-rl">
+      <h2>07 · 选修实验 · 多轮 Agent 强化学习中的信用分配</h2>
+      <p>把单轮算术换成一次书店报价。第一步可以查目录，也可以直接宣称完成。只有查询拿到回执后，才有第二次选择，按回执报价或放弃。如果最后交付成功，第一步查询也有贡献。怎样把结果归到这两次决策上？</p>
+      <aside class="note">以下为独立的两参数策略实验。在浏览器里穷举所有可达路径，算出精确期望并更新两个数，不调用语言模型。上文 SmolLM2 的实训日志、奖励和留出题保持原样。</aside>
+      <ol class="step-list">
+        <li><strong>模型可选动作。</strong>第一步查目录的概率 p = sigmoid(a)，第二步拿到回执后报价的概率 q = sigmoid(b)。初值 a = b = 0，两个概率均为 0.5。</li>
+        <li><strong>宿主与环境。</strong>宿主填入订单编号，工具返回报价或超时。超时会触发强制停止。它们改变后续状态，但都不计作策略的选择。单选菜单在严格约束的策略分布中概率为 1，log 1 的梯度为 0。</li>
+        <li><strong>判分。</strong>有回执且交付得 1 分，其他情况 0 分。每次查询另扣 c 分，即使超时也扣。切换为“只看完成声明”时，无依据的直接宣称也得 1 分，独立交付检查保持不变。</li>
+      </ol>
+      <div class="formula">J = p × (q − c)　　∂J/∂a = p(1 − p)(q − c)　　∂J/∂b = p × q(1 − q)
+        <small>仅适用于工具正常、按证据打分。默认 c = 0.2，J = 0.15，两个梯度分别为 0.075 和 0.125。每步用同一组旧参数求两个梯度，再以学习率 1 同步做梯度上升。</small>
+      </div>
+      <div class="lab" id="arlLab">
+        <div class="lab-head"><h3>每条路径如何改变下一步决策</h3><p>更改工具、判分或成本会从零重新开始。先预测哪组参数会变大。</p></div>
+        <div class="controls">
+          <label>工具环境<select id="arlTool"><option value="ok">返回有效回执</option><option value="timeout">始终超时</option></select></label>
+          <label>训练判分<select id="arlGrade"><option value="evidence">按证据打分</option><option value="claim">只看完成声明</option></select></label>
+          <label>每次查询扣分<select id="arlCost"><option>0</option><option selected>0.2</option><option>0.8</option></select></label>
+        </div>
+        <div class="toolbar">
+          <button class="btn primary" id="arlStep" type="button">更新一步</button>
+          <button class="btn" id="arlTen" type="button">更新十步</button>
+          <button class="btn" id="arlReset" type="button">重置参数</button>
+        </div>
+        <p class="note" id="arlState" aria-live="polite"></p>
+        <div class="table-scroll" role="region" aria-label="各路径的概率与梯度贡献" tabindex="0">
+          <table><thead><tr><th>路径</th><th>可选决策数</th><th>概率</th><th>净奖励</th><th>对 a 的贡献</th><th>对 b 的贡献</th></tr></thead><tbody id="arlRows"></tbody></table>
+        </div>
+        <p class="small" id="arlUpdate"></p>
+      </div>
+      <details><summary>手算一行 · 查询并按回执报价</summary>
+        <p>二选一的对数概率对参数的导数等于“是否选择该动作”减去动作概率。默认路径概率是 0.5 × 0.5 = 0.25。查询的贡献为 0.25 × (1 − 0.2) × (1 − 0.5) = 0.1。查询后放弃的路径贡献 −0.025，两者相加得到 0.075。</p>
+        <p>第二步只计算从这一步起的回报。查询费已经发生，不受报价选择影响。报价动作贡献 0.25 × 1 × (1 − 0.5) = 0.125。没有到达第二步的路径对 b 不产生梯度。表格给出每条路径加权后的贡献，不能再次乘概率。</p>
+      </details>
+      <p>试两次反例。工具始终超时时，b 的梯度为零，把失败都归到报价决策会冤枉模型。恢复工具并切到只看声明，连续更新十步，比较净奖励和有证据交付率。此时应该先修判分器，再讨论是否继续训练。</p>
+      <h3>接回真实轨迹 · 45 次调用有几次能够选择？</h3>
+      <p>在 <a href="recommender-assistant-project.html#real-model-evaluation">P.03 的两轮模型记录</a>中，每轮各有 45 次模型调用。逐条读取<a href="labs/capstone_assistant/evidence/report.json">记录中的 menu_size</a>，24 次只有唯一选项，12 次四选一，9 次二选一。只有 21 次调用存在分支。还要逐 Token 区分有分支的位置和强制位置，不能把 21 当成全部生成长度。</p>
+      <p>先在 <a href="agent-trace-evaluation.html#prefix-regression">G.14</a> 定位首错。若意图选错，可用当时可见的请求与候选动作构造偏好对。工具超时、预算受限和授权拒绝另行归因。到 <a href="agent-improvement.html#updates">G.21</a> 判断应改程序、指令、知识还是参数。任何训练都要用未参与改动的任务重新核验。</p>
+      <p class="small muted">延伸阅读 · 李博杰《深入理解 AI Agent：设计原理与工程实践》v2.0，§8.11、§8.14。两步报价和计分为本课自拟。</p>
+    </section>
+
     <section class="article-section" id="exercises">
       <h2>独立练习 · 用手算和证据核对核心概念</h2>
 
@@ -359,6 +400,17 @@ python3 labs/rlvr/audit.py --report labs/rlvr/evidence/rollout-log.json --output
         <button class="btn" type="submit">核对</button>
         <p class="feedback" aria-live="polite"></p>
       </form>
+      <form class="quiz numeric-exercise" id="arl-credit" data-answer="0.075" data-tolerance="0.0001" data-explanation="有回执、按证据计分时，p(1−p)(q−c) = 0.5 × 0.5 × (0.5 − 0.2) = 0.075。">
+        <h3>6 · 选修实验中，默认配置第一次更新给参数 a 加多少？</h3>
+        <label for="arlAnswer">参数增量</label><input id="arlAnswer" inputmode="decimal">
+        <button class="btn" type="submit">核对</button><p class="feedback" aria-live="polite"></p>
+      </form>
+      <form class="quiz choice-exercise" id="arl-mask" data-answer="none" data-explanation="工具超时后被宿主停止，模型没有进入第二步。即使有查询费用，b 的梯度仍为零。">
+        <h3>7 · 所有查询均超时，第二步参数 b 如何变化？</h3>
+        <label><input type="radio" name="arl-mask" value="drop">减少，因为所有任务都失败了。</label>
+        <label><input type="radio" name="arl-mask" value="none">不变，因为没有第二次决策。</label>
+        <button class="btn" type="submit">核对</button><p class="feedback" aria-live="polite"></p>
+      </form>
     </section>
 
     <section class="article-section" id="sources">
@@ -376,10 +428,11 @@ python3 labs/rlvr/audit.py --report labs/rlvr/evidence/rollout-log.json --output
     <nav class="chapter-pagination" id="chapterPagination" aria-label="章节切换"></nav>
   </main>
 </div>
-<script src="assets/curriculum.js?v=eb285c46b002"></script>
+<script src="assets/curriculum.js?v=57f23ba874d5"></script>
 <script src="assets/lesson.js?v=eabfb5db6d07"></script>
 <script src="assets/rlvr-evidence.js"></script>
 <script src="assets/rlvr.js"></script>
+<script src="assets/agentic-rl.js?v=87cca869a7e0"></script>
 <script src="assets/study.js?v=b97545e78f81"></script>
 </body>
 </html>

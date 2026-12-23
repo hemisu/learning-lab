@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="assets/agent-recovery.css">
   <link rel="stylesheet" href="assets/agent-foundations.css">
   <link rel="stylesheet" href="assets/course-figures.css">
+  <link rel="stylesheet" href="assets/agent-guardrails.css?v=cafead69f076">
   <style>.ar-anim-panel{margin:18px 0;padding:16px 18px;border:1px solid #c9d9ee;border-radius:10px;background:#f8fbff}.ar-anim-panel h4{margin:0 0 4px;font-size:15px;color:#1f3858}.ar-anim-panel>p{margin:0 0 8px}.ar-fork-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.95fr) minmax(0,1fr);gap:12px;margin-top:10px}.ar-fork-col{background:#fff;border:1px solid #d7e2ef;border-radius:9px;padding:12px 13px;font-size:13px;min-width:0}.ar-fork-col h5{margin:0 0 8px;font-size:13px;color:#274469}.ar-fork-col.client{border-top:3px solid #3866d9}.ar-fork-col.wire{border-top:3px solid #b96532;background:#fffcf8}.ar-fork-col.ledger{border-top:3px solid #188778}.ar-fork-line{margin:4px 0;font:12px/1.6 var(--mono);color:#364d68;overflow-wrap:anywhere}.ar-fork-badge{margin-top:8px;padding:8px 10px;border-radius:7px;font-size:12px;font-weight:600;line-height:1.55}.ar-fork-badge.idle{background:#f0f4fa;color:#546a82;border:1px solid #d5e0ee}.ar-fork-badge.fork{background:#fff4e6;color:#934c19;border:1px solid #e6be94}.ar-fork-badge.dup{background:#fdeeee;color:#a02424;border:1px solid #e7aaaa}.ar-fork-badge.ok{background:#e6f6f2;color:#115d52;border:1px solid #9fd4c7}.ar-entry-pill{display:block;margin-top:6px;padding:5px 8px;border-radius:6px;background:#eaf6f2;border:1px solid #b2dcd1;color:#135d52;font:11.5px/1.5 var(--mono)}.ar-entry-pill.dup{background:#fdeeee;border-color:#e5a5a5;color:#9c2222;font-weight:600}.ar-strat-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}.ar-strat-chip{padding:8px 10px;border-radius:7px;border:1px solid #d7e2ef;background:#fff;font-size:12px;line-height:1.55}.ar-strat-chip.active{border-color:#3866d9;background:#eef4ff}.ar-strat-chip.danger{border-left:3px solid #c93b3b}.ar-strat-chip.safe{border-left:3px solid #188778}@media(max-width:900px){.ar-fork-grid,.ar-strat-strip{grid-template-columns:1fr}}</style>
 <link rel="stylesheet" href="assets/study.css?v=9e62b0a04e22">
 </head>
@@ -29,6 +30,7 @@
       <ul class="objectives">
         <li>准确区分参数错误、权限拒绝、明确未提交的暂时失败和结果未知这四类故障。</li>
         <li>观察两端状态分叉，对比盲目换键重试、同键幂等重试与查询回执的实际效果。</li>
+        <li>在人工介入时区分等待超时与写入超时，决定安全暂停后从哪里恢复。</li>
         <li>用具体参数绑定人工确认，用退避预算和无进展阈值守住停止边界，并拦截外部资料里的越权指令。</li>
       </ul>
       <div class="lesson-meta">
@@ -194,6 +196,35 @@
           <p>下方的外部资料检查器用固定字段解析展示“数据与控制流分离”的基本原理；在接上真实大语言模型后，仍需要配合权限隔离、最小权限原则与人工审批共同防护。</p>
         </div>
       </div>
+    </section>
+
+    <section class="article-section" id="human-handoff">
+      <h2>05 · 等不到人工确认，恢复时从哪里继续？</h2>
+      <p>先问一句，等待的到底是谁？等用户审阅时，写入还没发出。等服务端回执时，写入可能已经生效。两边都显示“超时”，却不能用同一个恢复按钮直接再提交。</p>
+      <div class="cards">
+        <div class="card"><h3>提交前等人</h3><p>显示书号、数量、金额、影响和截止时间。到期无人答复就安全暂停，保留草案与原键，关闭确认窗口。拒绝则结束本次操作，不自动重问。</p></div>
+        <div class="card"><h3>提交后等回执</h3><p>把业务状态保留为未知，交给处理人时说明已经尝试过几次、还有哪些键没查清。恢复先按原键查回执，不能把人的“同意”当成未生效的证据。</p></div>
+      </div>
+      <p>如果金额扩大、权限需要核实，或者尝试预算耗尽还没有可靠结果，就把原任务、拟做动作、已知证据与待确认问题交给有权处理的人。人工可以停止、补资料或审阅新草案。没有权限时要停止写入，不能靠换人点确认来扩大权限。</p>
+      <div class="lab" id="handoffLab">
+        <div class="lab-head">
+          <h3>小实验 · 先等 5 分钟，再收到同意</h3>
+          <p>独立的提交前模拟。按按钮推进逻辑时钟，确认窗口为 5 分钟，到点即失效。只核对草案和时间，不写入下方沙箱，刷新后不保留。</p>
+        </div>
+        <p id="handoffDraft"></p>
+        <div class="toolbar">
+          <button type="button" class="btn" data-event="wait">等待 5 分钟</button>
+          <button type="button" class="btn" data-event="approve">收到同意</button>
+          <button type="button" class="btn" data-event="reject">人工拒绝</button>
+          <button type="button" class="btn" data-event="revise">改成 3 本</button>
+          <button type="button" class="btn" data-event="reopen">重新发起审阅</button>
+          <button type="button" class="btn primary" data-event="resume">核对并恢复</button>
+          <button type="button" class="btn" data-event="reset">重置演示</button>
+        </div>
+        <p class="guard-result" id="handoffResult" role="status"></p>
+      </div>
+      <p>试着在旧窗口关闭后点“收到同意”，再重新发起审阅、收到同意并恢复。第二次先同意，再把数量改为 3 本。此处还没有提交记录，所以可以修改原草案。若已有一次结果未知的提交，要先查清原键，不能用新数量覆盖它。</p>
+      <aside class="note">真实任务还应保存审阅编号、审批人身份、草案版本、截止时间和最后完成的步骤。迟到的回复只能对应旧窗口。恢复时重新检查身份、当前权限与对象状态，必要时请人重新审阅。参见 <a href="agent-tool-boundaries.html#guard-policy">G.13 风险分级与独立审查</a>。</aside>
     </section>
 
     <section class="article-section" id="workbench">
@@ -415,6 +446,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s labs/agent_foundations
       <p>下一章 <a href="agent-evaluation.html">G.08 Agent 评估</a>会把视角拉高到一整批任务：除了“最后成没成”，我们还要把尝试次数、业务生效数、耗时、失败位置与成本放进同一份完整成绩单里综合衡量。</p>
       <h3>延伸阅读与参考来源</h3>
       <ul class="source-list">
+        <li>李博杰《深入理解 AI Agent：设计原理与工程实践》v2.0，§1.2.5.2 人工干预（书内第 27 页）。五分钟确认窗口与草案为本课设定。</li>
         <li><a href="https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2">RFC 9110 §9.2.2：Idempotent Methods</a>：定义 HTTP 语义层面的幂等含义，以及自动重试的前提条件（参考查阅：2026-10-24）。</li>
         <li><a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/">Amazon Builders’ Library：Making retries safe with idempotent APIs</a>：详解请求身份、同键异参校验与服务端原子保存的工程设计（参考查阅：2026-10-24）。</li>
         <li><a href="https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/">Amazon Builders’ Library：Timeouts, retries, and backoff with jitter</a>：介绍超时设置、退避上限与随机抖动如何避免重试风暴（参考查阅：2026-10-24）。</li>
@@ -425,10 +457,11 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s labs/agent_foundations
     <nav class="chapter-pagination" id="chapterPagination" aria-label="章节切换"></nav>
   </main>
 </div>
-<script src="assets/curriculum.js?v=eb285c46b002"></script>
+<script src="assets/curriculum.js?v=57f23ba874d5"></script>
 <script src="assets/lesson.js?v=eabfb5db6d07"></script>
 <script src="assets/agent-recovery.js"></script>
 <script src="assets/agent-foundations-review.js"></script>
+<script src="assets/agent-guardrails-practice.js?v=26074b9c1d65"></script>
 <script src="assets/study.js?v=b97545e78f81"></script>
 </body>
 </html>

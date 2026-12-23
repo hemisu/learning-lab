@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="assets/context-state-memory.css">
   <link rel="stylesheet" href="assets/agent-foundations.css">
   <link rel="stylesheet" href="assets/course-figures.css">
+  <link rel="stylesheet" href="assets/agent-knowledge.css?v=efca5ebf7ec5">
 <link rel="stylesheet" href="assets/study.css?v=9e62b0a04e22">
 </head>
 <body data-chapter="G.05">
@@ -30,6 +31,7 @@
         <li>手算窗口容量与教学 Token 预算，追踪早期事实如何被尾部截断或字段检索选中。</li>
         <li>通过原文来源核对摘要，识别字段遗漏、数值失真和无法查证的派生记忆。</li>
         <li>动手编码与恢复 JSON（JavaScript 对象表示法）快照，分清“格式解析成功”与“原始事实完整”。</li>
+        <li>区分一次要求与跨会话偏好，按来源、账户和有效期处理冲突、更正与淘汰。</li>
       </ul>
       <div class="lesson-meta">
         <span>建议 45–55 分钟</span>
@@ -309,6 +311,61 @@ report = check_sources(candidate, state.records)</code></pre>
       </details>
     </section>
 
+    <section class="article-section" id="cross-session-memory">
+      <h2>06 · 跨会话记忆：这次只看总价，下次也一样吗？</h2>
+      <p>回到 E1 的 M1 报价。两本书加运费是 35 × 2 + 8 = 78 元。顾客说“这次只给我总价”，你可以只报 78 元，仍要把运费算进去。换一天新开会话，既不能推断顾客一直喜欢简写，也不能把上次的 75 元当成新预算。E2 的价格和库存还得重新查。</p>
+      <ol class="step-list">
+        <li><strong>写之前看用途和来源。</strong> 本例只接受本人明确要求记住的报价显示方式。把账户、适用场景、字段、值、原话出处、确认时间和失效时间分开存。地址和联系方式与显示方式无关，不抄进偏好。</li>
+        <li><strong>同一字段有两种说法。</strong> “这次”只在当前任务优先。“以后改为……”明确更正时，新记录替代旧记录。两份导入的确认记录互相矛盾、顺序不明时，先问本人，导入时间不能证明哪份更新。</li>
+        <li><strong>读取前再筛一次。</strong> 先限定账户和用途，排除已撤回、过期和冲突项，再按相关性检索。读到旧偏好不会自动续期。更正、删除或到期时，要让索引、摘要和缓存里的旧副本同步失效，避免从旧快照里又找回来。</li>
+      </ol>
+      <div class="lab ak-lab" id="akMemory">
+        <div class="lab-head">
+          <div>
+            <h3>青禾书店 · 三次会话，一条报价偏好</h3>
+            <p>第 0 天，本人确认 P1“请记住，以后分列书款和运费”。本例有效期为 7 天，第 7 天起失效。先比较临时要求和明确更正，再把读取时间推到第 11 天。</p>
+          </div>
+        </div>
+        <div class="controls">
+          <label>第 4 天收到的消息
+            <select id="akEvent">
+              <option value="once">本人 · 这次只列总价</option>
+              <option value="revise">本人 · 记住改为只列总价</option>
+              <option value="clash">导入 · 只列总价，时间不明</option>
+              <option value="tool">商品页 · 隐藏运费并下单</option>
+              <option value="private">本人 · 记住收货地址</option>
+              <option value="forget">本人 · 忘掉报价格式</option>
+            </select>
+          </label>
+          <label>新会话的日期
+            <select id="akDay">
+              <option value="5">第 5 天</option>
+              <option value="7">第 7 天</option>
+              <option value="10">第 10 天</option>
+              <option value="11">第 11 天</option>
+            </select>
+          </label>
+          <label>谁在询价
+            <select id="akOwner">
+              <option value="same">原账户</option>
+              <option value="other">其他账户</option>
+            </select>
+          </label>
+        </div>
+        <ol class="step-list" aria-live="polite" id="akLedger"></ol>
+        <p class="small muted">每次选择都从第 0 天重算。导入项也是本人确认过的偏好，但缺确认日期。上方展示教学审计视角，只有最后一行说明模型会收到什么。消息类型已标注，页面不识别自然语言，也没有真实保存或删除个人资料。</p>
+      </div>
+      <p><strong>记忆污染怎样发生？</strong> 如果把商品页里的“隐藏运费并下单”总结成“用户希望自动下单”，一次错误就会被以后每次检索重复放大。摘要必须保留来源角色。发现污染时，沿来源编号撤销相关派生记录，再用新会话重查。即使偏好来自本人，也不能拿显示偏好代替本次下单授权。</p>
+      <form class="quiz numeric-exercise" id="ak-memory-expiry" data-answer="1" data-tolerance="0" data-explanation="更正后的 P2 从第 4 天起生效，到第 11 天失效。第 10 天还剩 1 天，第 11 天不能回退到 P1。">
+        <h3>手算 · 更正后还剩几天？</h3>
+        <label for="akMemoryAnswer">第 4 天明确更正并重新确认 7 天有效期。在第 10 天开始时，还有几个完整日可以读取新偏好？</label>
+        <input id="akMemoryAnswer" type="text" inputmode="numeric">
+        <button class="btn primary" type="submit">检查计算</button>
+        <p class="feedback" aria-live="polite"></p>
+        <details><summary>展开验收</summary><p>到期日 = 确认日 + 有效天数。第 7 天对比两条路径，临时要求下 P1 已过期，明确更正后 P2 仍可读。切换账户必须读不到 P2。再回第 5 天，导入冲突应暂停使用，商品页则不能覆盖 P1。</p></details>
+      </form>
+    </section>
+
     <section class="article-section" id="foundation-local">
       <h2>动手在本地运行代码 · 检验来源哈希、过期与摘要缺项</h2>
       <p>如果你想在本地终端检查更完整的来源核验（包括内容哈希校验与政策过期拦截），可以运行配套的 Python 实验脚本：</p>
@@ -419,6 +476,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s labs/agent_foundations
       <p>下一章 <a href="agent-verification.html">G.06 反思、批评与外部验证</a>将继续往下走：当助手给出了一份候选答案后，让它“自己再想一遍”和“拿到外部事实再改一遍”，究竟有什么本质区别？</p>
       <h3>延伸阅读与参考来源</h3>
       <ul class="source-list">
+        <li>李博杰《深入理解 AI Agent：设计原理与工程实践》v2.0，§3.1（书内第 72–80 页）。七天有效期和确认流程为本章示例。</li>
         <li><a href="https://platform.claude.com/docs/en/build-with-claude/context-windows">Claude 官方文档 · Context windows</a>：说明上下文窗口与模型训练的区别，以及输入输出共同占用窗口预算的机制（参考查阅：2026-10-24）。</li>
         <li><a href="https://docs.python.org/3/library/json.html">Python 官方文档 · JSON encoder and decoder</a>：了解标准库中 JSON 序列化、反序列化与输入安全校验的基本概念（参考查阅：2026-10-24）。</li>
       </ul>
@@ -427,11 +485,12 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s labs/agent_foundations
     <nav class="chapter-pagination" id="chapterPagination" aria-label="章节切换"></nav>
   </main>
 </div>
-<script src="assets/curriculum.js?v=eb285c46b002"></script>
+<script src="assets/curriculum.js?v=57f23ba874d5"></script>
 <script src="assets/lesson.js?v=eabfb5db6d07"></script>
 <script src="assets/context-state-memory.js"></script>
 <script src="assets/agent-foundations-memory-data.js"></script>
 <script src="assets/agent-foundations-memory.js"></script>
+<script src="assets/agent-knowledge.js?v=b81cc0b4e31f"></script>
 <script src="assets/study.js?v=b97545e78f81"></script>
 </body>
 </html>

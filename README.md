@@ -31,7 +31,7 @@
 
 ## 五条学习路线
 
-全站 **158 个单元**，包括 4 节导学、9 篇主课的 137 个单元、14 个数学专题和 3 个综合项目。不同路线会复用同一章。沿路线进入后，页底的“下一章”会按所选路线继续。
+全站 **161 个单元**，包括 4 节导学、9 篇主课的 140 个单元、14 个数学专题和 3 个综合项目。不同路线会复用同一章。沿路线进入后，页底的“下一章”会按所选路线继续。
 
 中途离开时，首页会记住上次读到的小节。在章末点“标记本章已阅读”，下次打开首页就能直接进入路线的下一步。遇到分两次学习的 H.06，评估基础和评估扩展可以分别标记。进度保存在当前浏览器，关闭本地存储后无法跨页恢复。
 
@@ -44,6 +44,19 @@
 | [LLM 系统架构](index.html#systemsStart) | [I.01 跟踪一次请求](llm-architecture-overview.html) | 计算一段对话占用的缓存，比较生成首个词元和整段回答分别要等多久。 |
 
 遇到数学问题可以随时查 [向量与点积](vectors-geometry.html)、[张量形状](matrix-shapes.html)、[条件概率](probability-bayes.html)或[交叉熵](entropy-cross-entropy-kl.html)，再回到原来的实验。
+
+### Agent 工程专题
+
+G 篇有 21 个编号章节和一篇 ReAct 论文精读。下列实验都能离线打开，课程参考了李博杰《深入理解 AI Agent：设计原理与工程实践》v2.0，各章注明具体出处。
+
+| 想解决的问题 | 动手实验 |
+| --- | --- |
+| 固定流程、模型决策与多角色协作怎么选？ | [G.04 七种编排](agent-workflows.html#orchestration-lab) · [G.09 同一份证据的协作对照](multi-agent-collaboration.html#evidence-comparison) |
+| 一条越权请求会在哪一步被拦下？ | [G.07 人工确认](agent-recovery.html#human-handoff) · [G.13 分层护栏](agent-tool-boundaries.html#guardrails) · [G.15 工具来源](mcp-agent-protocols.html#tool-origin) |
+| 什么时候需要检索、记忆或换模型？ | [G.02 主动补查](rag.html#agentic-rag) · [G.05 跨会话记忆](context-state-memory.html#cross-session-memory) · [G.10 选型](model-adapters.html#selection) · [G.18 状态与缓存](context-engineering-protocols.html#status-bar) |
+| 如何处理超时、取消和回执丢失？ | [G.11 有限纠正](agent-harness.html#correction) · [G.19 异步事件重放](async-agent-events.html#lab) |
+| 改完程序或策略，怎么验收？ | [G.14 轨迹前缀](agent-trace-evaluation.html#prefix-regression) · [G.20 Coding Agent](coding-agent.html#lab) · [G.21 版本与回滚](agent-improvement.html#versions) |
+| 如何利用失败记录继续改进？ | [P.03 推荐助手第二阶段](recommender-assistant-project.html#assistant-improvement) · [E.17 多轮强化学习选修实验](generative-rlvr.html#agentic-rl) |
 
 ## 术语速查
 

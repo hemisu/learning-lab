@@ -110,9 +110,13 @@ assert.match(sys,/H\.02\.html\?route=systems/);
 const llmrec = page('C.13','?route=llmrec',false,catalog).pagination.innerHTML;
 assert.match(llmrec,/C\.12\.html\?route=llmrec/);
 assert.match(llmrec,/F\.11\.html\?route=llmrec/);
-const agent = page('G.18','?route=agent',false,catalog).pagination.innerHTML;
-assert.match(agent,/G\.17\.html\?route=agent/);
-assert.match(agent,/P\.01\.html\?route=agent/);
+const agentTail = ['G.17', 'G.18', 'G.19', 'G.20', 'G.21', 'P.01', 'P.03'];
+for (let i = 1; i < agentTail.length - 1; i++) {
+  const pagination = page(agentTail[i], '?route=agent', false, catalog).pagination.innerHTML;
+  for (const neighbor of [agentTail[i - 1], agentTail[i + 1]]) {
+    assert.ok(pagination.includes(neighbor + '.html?route=agent'), agentTail[i] + ' → ' + neighbor);
+  }
+}
 
 // Standalone ?part=basic (without route=llm) marks only basic read, not full chapter.
 store.clear();

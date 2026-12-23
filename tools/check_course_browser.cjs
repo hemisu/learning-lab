@@ -1250,6 +1250,7 @@ async function targeted(page, file) {
     assert.match(await page.locator('#reactStatus').innerText(), /工具调用 0\/6/);
     checks.push('changed environment defeats fixed chain; budgeted retry; export actual trace; reset');
   }
+  checks.push(...await require('./agent_browser_checks.cjs')(page, file));
   return checks;
 }
 

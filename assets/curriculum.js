@@ -2107,9 +2107,9 @@ globalThis.COURSE = {
             "Python自动化检查与日志读取"
           ],
           "practicePrerequisites": [],
-          "tags": "任务、独立判卷器与训练/留出隔离 底座能力和奖励分布预检 真实rollout、Token logprob与冻结old/reference 组优势、loss归约、clip/KL的实现规范 有限预算训练与奖励漏洞对抗样例 固定推理预算评估、失败分析和恢复",
+          "tags": "任务、独立判卷器与训练/留出隔离 底座能力和奖励分布预检 真实rollout、Token logprob与冻结old/reference 组优势、loss归约、clip/KL的实现规范 有限预算训练与奖励漏洞对抗样例 固定推理预算评估、失败分析和恢复 Agentic RL 多轮工具轨迹、策略梯度与信用分配",
           "kind": "chapter",
-          "description": "能重算一个组的目标并核对参数变化，识别奖励漏洞、零方差与长度效应；日志复算不计为完成真实RL训练。",
+          "description": "能重算一个组的目标并核对参数变化，识别奖励漏洞、零方差与长度效应；日志复算不计为完成真实RL训练。 区分模型选择、工具返回和强制动作，复算一次期望策略梯度。",
           "level": "",
           "status": "ready",
           "href": "generative-rlvr.html"
@@ -2799,8 +2799,8 @@ globalThis.COURSE = {
       "code": "G",
       "title": "LLM 应用与 Agent",
       "question": "从生成回答到执行任务",
-      "goal": "构建带工具和状态的过程，检验任务结果。",
-      "experiment": "检索证据、单步执行、失败恢复",
+      "goal": "编排工具与多角色协作，验证安全边界和任务结果。",
+      "experiment": "分层护栏、事件重放、代码验收与回滚",
       "chapters": [
         {
           "code": "G.01",
@@ -2824,7 +2824,7 @@ globalThis.COURSE = {
           "code": "G.02",
           "title": "RAG：从切块到可核查引用",
           "description": "分别检查证据召回、回答支持和引用匹配，解释 RAG 与微调的作用边界",
-          "tags": "文档身份、版本和切块条件 词频、BM25与稠密表示 初检、混合检索和重排 检索失败与生成失败拆分 引用、当前支持和冲突 真实RAG基线及数据更新 RAG-Sequence/Token边缘化与RETRO内部检索架构",
+          "tags": "文档身份、版本和切块条件 词频、BM25与稠密表示 初检、混合检索和重排 检索失败与生成失败拆分 引用、当前支持和冲突 真实RAG基线及数据更新 RAG-Sequence/Token边缘化与RETRO内部检索架构 Agentic RAG 证据缺口、改写补查和停止条件",
           "level": "",
           "status": "ready",
           "prerequisites": [
@@ -2860,9 +2860,9 @@ globalThis.COURSE = {
         },
         {
           "code": "G.04",
-          "title": "工作流与 Agent 循环：从 ReAct 到有界执行",
-          "description": "解释每次动作的依据与终止条件，保持任务目标一致",
-          "tags": "任务目标、计划、状态和观察 代码工作流与模型动态控制 ReAct方法图与实验边界精读 最小行动—观察循环 预算、重复动作与停止条件 固定工作流和模型循环对照",
+          "title": "Agent 编排：工作流、ReAct 与混合决策",
+          "description": "解释关键路径、失败传播和每次决策依据",
+          "tags": "任务目标、计划、状态和观察 代码工作流与模型动态控制 ReAct方法图与实验边界精读 最小行动—观察循环 预算、重复动作与停止条件 固定工作流和模型循环对照 七种编排模式、混合决策、关键路径与失败传播",
           "level": "",
           "status": "ready",
           "prerequisites": [
@@ -2897,7 +2897,7 @@ globalThis.COURSE = {
           "code": "G.05",
           "title": "上下文、状态与记忆：模型这一轮看见什么",
           "description": "区分模型可见文本与系统状态，避免把摘要当原始事实",
-          "tags": "上下文、运行状态和存储的边界 token预算、保留字段与消息裁剪 摘要的来源、失真和失效 按需检索与长期记忆 压缩前后任务约束核验 写盘恢复接口与G.12衔接",
+          "tags": "上下文、运行状态和存储的边界 token预算、保留字段与消息裁剪 摘要的来源、失真和失效 按需检索与长期记忆 压缩前后任务约束核验 写盘恢复接口与G.12衔接 跨会话记忆的确认、更新、过期、隔离与污染",
           "level": "",
           "status": "ready",
           "prerequisites": [
@@ -2935,7 +2935,7 @@ globalThis.COURSE = {
           "code": "G.07",
           "title": "失败恢复与执行边界：先区分尝试和生效",
           "description": "在保留状态的前提下恢复；分清数据与指令，阻止重复副作用",
-          "tags": "入口拒绝、明确失败与未知结果 幂等业务键和单次调用ID 重试、退避、取消与预算 确认绑定具体对象和参数 不可信观察与提示注入 故障矩阵与持久化缺口",
+          "tags": "入口拒绝、明确失败与未知结果 幂等业务键和单次调用ID 重试、退避、取消与预算 确认绑定具体对象和参数 不可信观察与提示注入 故障矩阵与持久化缺口 人工介入、暂停、审批过期与恢复",
           "level": "",
           "status": "ready",
           "prerequisites": [
@@ -2972,9 +2972,9 @@ globalThis.COURSE = {
         },
         {
           "code": "G.09",
-          "title": "多 Agent 协作：分工收益与协调代价",
-          "description": "说明协作是否带来收益；知道失败放大与重复工作的代价",
-          "tags": "角色、上下文和执行结构 独立任务、依赖图和并行条件 派工规范、共享证据与消息 重复工作、版本冲突与合并 协调成本与失败传播 单Agent并发基线及消融",
+          "title": "多 Agent 协作：动态分工、证据与协调代价",
+          "description": "解释并发、独立证据、协调成本与同源失败",
+          "tags": "角色、上下文和执行结构 独立任务、依赖图和并行条件 派工规范、共享证据与消息 重复工作、版本冲突与合并 协调成本与失败传播 单Agent并发基线及消融 动态分工、对等复核、去中心化协作与同源失败",
           "level": "进阶",
           "status": "ready",
           "prerequisites": [
@@ -2998,9 +2998,9 @@ globalThis.COURSE = {
             "Python/JSON/HTTP基础"
           ],
           "practicePrerequisites": [],
-          "tags": "模型接口、版本与配置清单 消息、结构化输出和工具协议 流式、超时、限流与取消 响应录制和确定性执行回放 离线回放与实际采样分开 冻结任务集的接入验收",
+          "tags": "模型接口、版本与配置清单 消息、结构化输出和工具协议 流式、超时、限流与取消 响应录制和确定性执行回放 离线回放与实际采样分开 冻结任务集的接入验收 模型选型、每次成功的成本与跨供应商轨迹接管",
           "kind": "chapter",
-          "description": "真实响应可绑定输入与版本；流断或超时不被伪装为完整答案。",
+          "description": "真实响应可绑定输入与版本；流断或超时不被伪装为完整答案。 能在没有模型同时达标时保留空选项。",
           "level": "",
           "status": "ready",
           "href": "model-adapters.html"
@@ -3015,9 +3015,9 @@ globalThis.COURSE = {
             "G.10"
           ],
           "practicePrerequisites": [],
-          "tags": "harness边界与组件职责 不可变任务和动作提议接口 执行前的工具白名单、schema、对象范围与业务规范 状态转换、预算与停止 上下文构建和trace事件 手写运行器与框架对照",
+          "tags": "harness边界与组件职责 不可变任务和动作提议接口 执行前的工具白名单、schema、对象范围与业务规范 状态转换、预算与停止 上下文构建和trace事件 手写运行器与框架对照 上下文、工具、约束、验证、纠正五项职责",
           "kind": "chapter",
-          "description": "同任务可替换控制器而不绕过业务守卫；检查器不依赖模型自报成功。",
+          "description": "同任务可替换控制器而不绕过业务守卫；检查器不依赖模型自报成功。 能说明何时重建结果、重查工具或停止。",
           "level": "",
           "status": "ready",
           "href": "agent-harness.html"
@@ -3041,16 +3041,16 @@ globalThis.COURSE = {
         },
         {
           "code": "G.13",
-          "title": "Agent 工具边界：隔离、权限和不可信输入",
+          "title": "Agent 安全：威胁模型与分层护栏",
           "prerequisites": [
             "G.03",
             "G.07",
             "G.11"
           ],
           "practicePrerequisites": [],
-          "tags": "输入来源与数据/指令边界 允许工具、对象与参数范围 文件、网络和执行隔离 确认对象、最小权限与结果校验 间接提示注入和证据污染 受控对抗样例与边界回归",
+          "tags": "输入来源与数据/指令边界 允许工具、对象与参数范围 文件、网络和执行隔离 确认对象、最小权限与结果校验 间接提示注入和证据污染 受控对抗样例与边界回归 威胁模型、分层护栏、隐私与独立审查",
           "kind": "chapter",
-          "description": "越界动作由宿主阻止且无业务效果；高模型置信度不会扩大权限。",
+          "description": "越界动作由宿主阻止且无业务效果；高模型置信度不会扩大权限。 能定位每一层遗漏的风险并报告正常任务损失。",
           "level": "",
           "status": "ready",
           "href": "agent-tool-boundaries.html"
@@ -3065,9 +3065,9 @@ globalThis.COURSE = {
             "G.12"
           ],
           "practicePrerequisites": [],
-          "tags": "事件schema、run/task/call身份 模型响应录制与执行重放 结果grader、过程断言和隔离 回归集、隐藏验收及污染 质量/成本/时延联合报告 模型、prompt和工具升级诊断",
+          "tags": "事件schema、run/task/call身份 模型响应录制与执行重放 结果grader、过程断言和隔离 回归集、隐藏验收及污染 质量/成本/时延联合报告 模型、prompt和工具升级诊断 轨迹前缀回归与整题复验",
           "kind": "chapter",
-          "description": "重放不重新采样模型；完整分母含失败，grader不能被被测Agent改写。",
+          "description": "重放不重新采样模型；完整分母含失败，grader不能被被测Agent改写。 能识别下一步合格但整题仍失败的反例。",
           "level": "",
           "status": "ready",
           "href": "agent-trace-evaluation.html"
@@ -3083,9 +3083,9 @@ globalThis.COURSE = {
             "HTTP/JSON基础"
           ],
           "practicePrerequisites": [],
-          "tags": "MCP角色、能力发现和生命周期 工具、资源、会话与错误 A2A任务、消息和工件 认证、授权与对象范围 超时、取消及协议版本 本地互操作对照",
+          "tags": "MCP角色、能力发现和生命周期 工具、资源、会话与错误 A2A任务、消息和工件 认证、授权与对象范围 超时、取消及协议版本 本地互操作对照 工具来源、同名冲突、版本变化与最小权限",
           "kind": "chapter",
-          "description": "能指出协议层和harness层分别保证什么；版本不兼容有明确失败。",
+          "description": "能指出协议层和harness层分别保证什么；版本不兼容有明确失败。 版本或来源变化后重新确认授权。",
           "level": "",
           "status": "ready",
           "href": "mcp-agent-protocols.html"
@@ -3136,12 +3136,60 @@ globalThis.COURSE = {
             "G.16"
           ],
           "practicePrerequisites": [],
-          "tags": "从 Prompt Engineering 到 Context Engineering 长任务上下文四原语：写、选、压、隔 MCP 协议栈、Skill 渐进披露与前缀缓存友好性 上下文预算分配与最终任务独立验收",
+          "tags": "从 Prompt Engineering 到 Context Engineering 长任务上下文四原语：写、选、压、隔 MCP 协议栈、Skill 渐进披露与前缀缓存友好性 上下文预算分配与最终任务独立验收 动态状态栏、KV 前缀重用与工具按需发现",
           "kind": "chapter",
-          "description": "能计算前缀缓存命中率与工具定义上下文开销，辨别破坏缓存与丢弃原始约束的压缩反模式。",
+          "description": "能计算前缀缓存命中率与工具定义上下文开销，辨别破坏缓存与丢弃原始约束的压缩反模式。 能区分工具可见与执行授权。",
           "level": "",
           "status": "ready",
           "href": "context-engineering-protocols.html"
+        },
+        {
+          "code": "G.19",
+          "title": "异步 Agent：事件驱动、打断与恢复",
+          "prerequisites": [
+            "G.12",
+            "G.15",
+            "G.16"
+          ],
+          "practicePrerequisites": [],
+          "tags": "同步与异步的差别 事件调度与状态机 预算变化、取消与迟到报价 回执丢失、去重、对账与人工接管",
+          "kind": "chapter",
+          "description": "能分清取消请求、停止执行与写入生效，解释为什么回执丢失后需要对账。",
+          "level": "",
+          "status": "ready",
+          "href": "async-agent-events.html"
+        },
+        {
+          "code": "G.20",
+          "title": "Coding Agent：从定位代码到独立验收",
+          "prerequisites": [
+            "G.13",
+            "G.14",
+            "G.16"
+          ],
+          "practicePrerequisites": [],
+          "tags": "仓库检索与调用关系 受限编辑与差异预览 公开测试、独立验收与过早结束 交接证据与回滚",
+          "kind": "chapter",
+          "description": "能用调用关系定位改动，解释公开测试全通过时仍可能遗漏什么。",
+          "level": "",
+          "status": "ready",
+          "href": "coding-agent.html"
+        },
+        {
+          "code": "G.21",
+          "title": "Agent 持续学习与进化：从运行经验到可回滚版本",
+          "prerequisites": [
+            "G.05",
+            "G.13",
+            "G.14"
+          ],
+          "practicePrerequisites": [],
+          "tags": "从轨迹定位失败与提炼经验 知识、指令、程序和模型参数 版本化规则与回滚 提案有效、加载、遵循与任务收益 边界集、保留集、迁移集与人工审核",
+          "kind": "chapter",
+          "description": "能定位更新在哪一步失效，并根据保留任务、独立验收、成本与隐私约束决定能否发布。",
+          "level": "",
+          "status": "ready",
+          "href": "agent-improvement.html"
         }
       ]
     }
@@ -4186,6 +4234,16 @@ globalThis.COURSE = {
         "code": "G.18"
       },
       {
+        "code": "G.19",
+        "phase": "处理异步事件、修改代码与持续改进"
+      },
+      {
+        "code": "G.20"
+      },
+      {
+        "code": "G.21"
+      },
+      {
         "code": "P.01",
         "phase": "选做 · 把推荐助手交给真实任务检验"
       },
@@ -4311,7 +4369,7 @@ globalThis.COURSE = {
         "shortLabel": "Agent 路线",
         "stepsKey": "agentSteps",
         "panelId": "agentStart",
-        "summary": "从生成文字到调用工具，逐步核对书店报价、工具回执和最终状态。"
+        "summary": "从书店报价开始，练习编排、分层护栏和异步恢复，再用代码修改和推荐助手检验改进。"
       },
       {
         "key": "systems",
@@ -4431,8 +4489,8 @@ globalThis.COURSE = {
     {
       "code": "P.03",
       "title": "综合项目：有证据、可恢复的推荐助手",
-      "description": "原创8短课/12任务 → 透明推荐 → policy/catalog/details只读工具 → 执行与观察 → 有界恢复 → 独立判卷",
-      "assessment": "12任务×4模式完整48记录；来源/成本/轨迹JSON严格重放；保留安全拒绝、失败与Q10预算反例",
+      "description": "8 节短课、12 个任务，完成推荐、只读工具调用、恢复、独立判卷与持续改进",
+      "assessment": "对照 5 种规则模式共 60 条记录和两轮真实模型运行，保留拒绝、失败和 Q10 预算反例，另用新题验收规则改动",
       "status": "ready",
       "prerequisites": [
         "P.01（基础概念）",
@@ -4444,7 +4502,7 @@ globalThis.COURSE = {
         "G.14"
       ],
       "practicePrerequisites": [],
-      "tags": "固定任务、目录和推荐约束 工具提议与合法动作集合重构 回执、来源、时点和观察核验 推荐结果与解释独立判卷 录制响应重放及实际模型重复运行 持久恢复、失败分母和项目交付",
+      "tags": "固定任务、目录和推荐约束 工具提议与合法动作集合重构 回执、来源、时点和观察核验 推荐结果与解释独立判卷 录制响应重放及实际模型重复运行 持久恢复、失败分母和项目交付 第二阶段：从首错归因到规则修改、留出验收与微调样本",
       "kind": "project",
       "href": "recommender-assistant-project.html"
     }

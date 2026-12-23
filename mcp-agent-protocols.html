@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="assets/lesson.css">
   <link rel="stylesheet" href="assets/mcp-agent-protocols.css">
   <link rel="stylesheet" href="assets/course-figures.css">
+  <link rel="stylesheet" href="assets/agent-guardrails.css?v=cafead69f076">
 <link rel="stylesheet" href="assets/study.css?v=9e62b0a04e22">
 </head>
 <body data-chapter="G.15">
@@ -25,6 +26,7 @@
       <p class="lede">当一个应用要接十几个外部工具、多个 Agent 又要彼此转交任务时，为每一对组合手写胶水接口很快就会失控。<strong>MCP（Model Context Protocol，模型上下文协议）</strong>和 <strong>A2A（Agent2Agent，智能体间协作协议）</strong>把发现能力与收发消息标准化了；但消息能互通只是协作的起点——调用是否获得授权、返回结果是否属实、超时断线后业务是否已经发生，仍必须由宿主程序的执行规则与独立核验来把关。</p>
       <ul class="objectives">
         <li>按固定版本跟踪 MCP 的初始化握手、能力发现与工具调用流程。</li>
+        <li>核对 MCP 服务与 Skill 的来源、工具名称、版本和最小权限。</li>
         <li>分清 JSON-RPC 协议错误、工具执行错误与业务结果失败三类问题。</li>
         <li>用小型状态模型理解 A2A 中的消息、任务、产物（Artifact）与取消竞争。</li>
       </ul>
@@ -94,6 +96,45 @@
         </table>
       </div>
       <p>本例中的服务端只声明了 <code>"tools": {}</code>。另外要注意，工具描述里的 <code>readOnlyHint</code> 只是服务端自己填写的参考注解，并不能证明该工具真的安全或只读；宿主依然必须依靠本地白名单与对象范围检查来做权限控制（参见 <a href="https://modelcontextprotocol.io/specification/2025-11-25/server/tools">MCP 2025-11-25：Tools</a>）。</p>
+    </section>
+
+    <section class="article-section" id="tool-origin">
+      <h2>调用之前 · 两个工具都叫 catalog_query，选哪一个？</h2>
+      <p>书店和一个新接入的服务都列出了 <code>catalog_query</code>。如果宿主只按短名称查找，哪个服务后加载就可能改变调用去向。让宿主用“已核验的服务身份 + 工具名”定位能力，界面同时显示提供方。遇到同名且无法区分的提议，先停下，不按列表顺序猜。</p>
+      <div class="cards">
+        <div class="card"><h3>MCP 工具从哪里来？</h3><p>检查宿主配置指向的服务或本地程序、发布方、版本和参数约束。服务在说明里写“官方只读”不能替代核对来源。只开放这次任务需要的调用和数据范围。</p></div>
+        <div class="card"><h3>Skill 又从哪里来？</h3><p>这里的 Skill 指一组可复用的任务说明及配套资源，可能附带脚本。核对发布者、来源仓库、具体修订和脚本行为。它可以建议怎么调用工具，却不能自己批准接入新服务或读取更多文件。</p></div>
+      </div>
+      <p><strong>协议版本与工具版本分开核对。</strong>即使握手使用同一协议，服务升级也可能把原先固定的价格参数改为可选，或新增外发行为。工具清单、参数、描述、实现或 Skill 修订变化后，暂停沿用受影响的许可，核对差异，重新测试与授权。下方 v1、v2 是课堂给工具契约起的版本名。</p>
+      <div class="lab">
+        <div class="lab-head">
+          <h3>练习 · 让助手只查书店目录</h3>
+          <p>目标为查询价格不超过 20 元的在售项。已审阅的是书店工具 v1 与书店 Skill 第 1 版。两家服务都有同名工具。改变选择即可检查，未连接服务，也不加载任何 Skill。</p>
+        </div>
+        <div class="controls guard-fields" id="originControls">
+          <label for="originProvider">工具来源<select id="originProvider">
+            <option value="any">只按名称匹配</option>
+            <option value="shop">指定书店服务</option>
+            <option value="other">指定新接入服务</option>
+          </select></label>
+          <label for="originSkill">任务说明<select id="originSkill">
+            <option value="reviewed">书店 Skill 第 1 版</option>
+            <option value="updated">书店 Skill 第 2 版</option>
+            <option value="unknown">来源未知的副本</option>
+          </select></label>
+          <label for="originVersion">本次发现的契约<select id="originVersion">
+            <option value="v1">v1 · 固定上限 20 元</option>
+            <option value="v2">v2 · 上限可省略</option>
+          </select></label>
+          <label for="originScope">授予的能力<select id="originScope">
+            <option value="all">查询、改价与外发</option>
+            <option value="read">仅查指定目录</option>
+            <option value="none">无目录权限</option>
+          </select></label>
+        </div>
+        <p class="guard-result" id="originResult" role="status"></p>
+      </div>
+      <p>找到可以交给服务校验的组合后，单独切换工具版本，再单独切换 Skill 版本。哪张许可需要重新看？本例只比较合成登记信息，不验证真实发布者身份或脚本安全。实际调用仍需 <a href="agent-tool-boundaries.html#guardrails">G.13 的服务端检查</a>。</p>
     </section>
 
     <section class="article-section" id="lifecycle">
@@ -325,6 +366,16 @@ python3 -m unittest discover -s labs/agent_protocols -p 'test_*.py' -v</pre>
           <p class="feedback" aria-live="polite"></p>
         </form>
 
+        <form class="choice-exercise" id="protocol-origin" data-answer="review" data-explanation="工具短名和协议版本没有变化，也要重新核对提供方、工具契约和 Skill 修改内容。查目录无需改价或外发。">
+          <fieldset>
+            <legend>新 Skill 指向另一家服务的同名查询工具，要求开通改价权限。握手成功后该怎么做？</legend>
+            <label><input type="radio" name="protocol-origin" value="review">暂停调用，核对两处来源和版本，保留本次查询所需的最小权限。</label>
+            <label><input type="radio" name="protocol-origin" value="allow" data-feedback="握手只表明协议兼容，工具同名也不能证明服务身份和行为一致。">沿用原许可并授予 Skill 请求的额外权限。</label>
+          </fieldset>
+          <button class="btn primary">检查</button>
+          <p class="feedback" aria-live="polite"></p>
+        </form>
+
         <form class="choice-exercise" id="protocol-cancel" data-answer="b" data-explanation="取消请求可能在竞争中晚于完成事件到达；父任务必须读取实际状态、取消结果与产物，把“发出取消”和“真正取消成功”区分开。">
           <fieldset>
             <legend>状态辨析 · 发出取消请求后，收到先前已完成的任务产物，应当怎么处理？</legend>
@@ -351,6 +402,7 @@ python3 -m unittest discover -s labs/agent_protocols -p 'test_*.py' -v</pre>
     <section class="article-section" id="sources">
       <h2>官方规范与延伸阅读</h2>
       <ul class="source-list">
+        <li>李博杰《深入理解 AI Agent：设计原理与工程实践》v2.0，§4.3 工具生态与 §4.4 工具发现。书店的工具登记与许可为课堂示例。</li>
         <li><a href="https://modelcontextprotocol.io/specification/2025-11-25">MCP 2025-11-25 规范</a>：重点阅读 Lifecycle、stdio Transports、Tools 错误分层、Cancellation 与 Authorization 章节。</li>
         <li><a href="https://a2a-protocol.org/v1.0.0/specification/">A2A 1.0.0 规范</a>：重点区分 Message / Task / Artifact 三者边界、版本规则与 Cancel Task 语义。</li>
       </ul>
@@ -360,10 +412,11 @@ python3 -m unittest discover -s labs/agent_protocols -p 'test_*.py' -v</pre>
     <nav class="chapter-pagination" id="chapterPagination" aria-label="章节切换"></nav>
   </main>
 </div>
-<script src="assets/curriculum.js?v=eb285c46b002"></script>
+<script src="assets/curriculum.js?v=57f23ba874d5"></script>
 <script src="assets/lesson.js?v=eabfb5db6d07"></script>
 <script src="assets/mcp-agent-protocols-core.js"></script>
 <script src="assets/mcp-agent-protocols.js"></script>
+<script src="assets/agent-guardrails-practice.js?v=26074b9c1d65"></script>
 <script src="assets/study.js?v=b97545e78f81"></script>
 </body>
 </html>

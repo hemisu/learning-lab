@@ -64,14 +64,17 @@
     } else if (key === 'ml-rec') {
       review.push(['M.02', '怎样算点积？'], ['B.02', '一次更新怎么做？'], ['D.05', '为什么要遮住未来？']);
     } else if (key === 'agent') {
-      review.push(['G.01', '先看单次报价'], ['D.14', '怎样检查生成结果？'], ['G.10', '何时接入模型和工具？'], ['C.01', '做项目之前先看曝光']);
+      review.push(['G.01', '先看单次报价'], ['D.14', '怎样检查生成结果？'],
+        ['G.04', '同一任务试七种编排', 'orchestration-lab'], ['G.10', '何时接入模型和工具？'],
+        ['G.13', '用三层护栏拦住越权请求', 'guardrails'], ['C.01', '做项目之前先看曝光']);
     } else {
       review.push(['D.01', '模型在预测什么？'], ['E.02', '训练时保存哪些量？'], ['H.06', '怎样比较两套系统？']);
     }
     review.push(python ? ['E.15', '在 CPU 上跑小模型'] : ['0.03', '第一次跑 Python 从这里开始']);
-    const links = review.map(([code, label]) => {
+    const links = review.map(([code, label, anchor]) => {
       const inRoute = route.steps.find(item => item.code === code);
-      return {step: inRoute || byCode.get(code), key: inRoute ? key : '', label};
+      const target = inRoute || byCode.get(code);
+      return {step: anchor ? {...target, anchor} : target, key: inRoute ? key : '', label};
     });
     return {step, task, links};
   }
